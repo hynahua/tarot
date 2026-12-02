@@ -53,6 +53,7 @@ const ROMAN = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"];
 const $ = (id) => document.getElementById(id);
 const state = { topic: "general", spread: "timeline", question: "", deck: [], picks: [] };
 let CARDS = [];
+let CARD_BY_ID = new Map();
 
 const store = {
   get(k) { try { return localStorage.getItem(k); } catch { return null; } },
@@ -141,7 +142,7 @@ function updateExamples() {
 }
 
 function showStep(id) {
-  for (const s of ["step-ask", "step-draw", "step-reveal"]) $(s).hidden = s !== id;
+  for (const s of ["step-ask", "step-draw", "step-reveal", "step-journal"]) $(s).hidden = s !== id;
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
@@ -258,7 +259,8 @@ function pick(entry, btn) {
 }
 
 // ---------- step 3: reveal ----------
-function startReveal() {
+function startReveal(restored = false) {
+  if (!restored) state.entry = null;
   const spread = SPREADS[state.spread];
   $("summary").innerHTML =
     `<p class="q" id="q-text">${escapeHtml(state.question || "请为我做一次整体解读")}</p>` +
@@ -285,17 +287,20 @@ function startReveal() {
     const flipBtn = slot.querySelector(".flip");
     flipBtn.onclick = () => {
       if (flipBtn.classList.contains("open")) return openCardDetail(i);
+      if (state.entry) return; // a saved reading: cards are already open
       flipBtn.classList.add("open");
       slot.classList.add("open");
       entry.open = true;
-      const side = reversed ? card.reversed : card.upright;
-      slot.querySelector(".name").innerHTML =
-        `<strong>${card.name}<span class="tag ${reversed ? "rev" : "up"}">${reversed ? "逆位" : "正位"}</span></strong>` +
-        `<small>${side.keywords}</small>`;
+      showCardName(slot, entry);
       const allOpen = state.picks.every((p) => p.open);
       $("btn-read").disabled = !allOpen;
       $("flip-hint").textContent = allOpen ? "牌已全部翻开，准备好了就开始解读吧" : "点击卡牌，逐一翻开";
     };
+    if (restored) {
+      flipBtn.classList.add("open");
+      slot.classList.add("open");
+      showCardName(slot, entry);
+    }
     el.appendChild(slot);
   });
 
@@ -307,15 +312,27 @@ function startReveal() {
   $("reading").innerHTML = "";
   $("reading")._secs = null;
   $("btn-again").hidden = true;
+  $("btn-to-journal").hidden = true;
+  $("after").hidden = true;
   showStep("step-reveal");
   showTidiedQuestion();
+}
+
+function showCardName(slot, { card, reversed }) {
+  const side = reversed ? card.reversed : card.upright;
+  slot.querySelector(".name").innerHTML =
+    `<strong>${card.name}<span class="tag ${reversed ? "rev" : "up"}">${reversed ? "逆位" : "正位"}</span></strong>` +
+    `<small>${side.keywords}</small>`;
 }
 
 // ---------- card detail modal ----------
 function openCardDetail(i) {
   const entry = state.picks[i];
   if (!entry) return;
-  const { card, reversed } = entry;
+  openCardInfo(entry, `${ROMAN[i]} · ${SPREADS[state.spread].positions[i]}`);
+}
+
+function openCardInfo({ card, reversed }, label) {
   const img = $("cd-img");
   img.src = card.imageHd;
   img.alt = card.name;
@@ -327,7 +344,7 @@ function openCardDetail(i) {
     const flipped = img.classList.toggle("reversed");
     rot.textContent = flipped ? "↻ 转正查看" : "↺ 恢复逆位";
   };
-  $("cd-pos").textContent = `${ROMAN[i]} · ${SPREADS[state.spread].positions[i]} · ${reversed ? "逆位" : "正位"}`;
+  $("cd-pos").textContent = `${label} · ${reversed ? "逆位" : "正位"}`;
   $("cd-name").textContent = card.name;
   $("cd-en").textContent = card.nameEn;
   $("cd-imagery").textContent = card.imagery;
@@ -389,33 +406,55 @@ async function requestReading() {
     cards: state.picks.map((p) => ({ id: p.card.id, reversed: p.reversed })),
   });
 
-  let res;
-  try {
-    res = await fetch("/api/reading", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "x-app-password": store.get("tarot-pw") ?? "" },
-      body,
-    });
-  } catch {
-    return showError("网络连接失败，请稍后再试。");
-  }
-
-  if (res.status === 401) {
-    const ok = await askPassword(store.get("tarot-pw") != null);
-    if (ok) return requestReading();
+  const res = await apiPost("/api/reading", body);
+  if (res.cancelled) {
     out.hidden = true;
     btn.disabled = false;
     return;
   }
-  if (!res.ok) {
-    let msg = `解读失败（服务器返回 ${res.status}）`;
-    const raw = await res.text().catch(() => "");
-    try { msg = JSON.parse(raw).error ?? msg; } catch { if (raw) msg += `：${raw.slice(0, 200)}`; }
-    return showError(msg);
-  }
+  if (res.error) return showError(res.error);
 
   btn.hidden = true;
   $("flip-hint").hidden = true;
+  const text = await readStream(res, (t) => renderReading(out, t, true));
+  renderReading(out, text, false);
+  $("btn-again").hidden = false;
+  $("btn-to-journal").hidden = false;
+  if (out._secs?.some((sec) => sec.heading)) {
+    await saveNewEntry(text);
+    showAfter();
+  }
+}
+
+// POSTs JSON with the saved password; asks for the password on 401 and retries.
+// Resolves to the Response, { cancelled: true }, or { error: message }.
+async function apiPost(url, body) {
+  for (;;) {
+    let res;
+    try {
+      res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-app-password": store.get("tarot-pw") ?? "" },
+        body,
+      });
+    } catch {
+      return { error: "网络连接失败，请稍后再试。" };
+    }
+    if (res.status === 401) {
+      if (await askPassword(store.get("tarot-pw") != null)) continue;
+      return { cancelled: true };
+    }
+    if (!res.ok) {
+      let msg = `请求失败（服务器返回 ${res.status}）`;
+      const raw = await res.text().catch(() => "");
+      try { msg = JSON.parse(raw).error ?? msg; } catch { if (raw) msg += `：${raw.slice(0, 200)}`; }
+      return { error: msg };
+    }
+    return res;
+  }
+}
+
+async function readStream(res, onText) {
   const reader = res.body.getReader();
   const decoder = new TextDecoder();
   let text = "";
@@ -423,11 +462,9 @@ async function requestReading() {
     const { value, done } = await reader.read();
     if (done) break;
     text += decoder.decode(value, { stream: true });
-    renderReading(out, text, true);
+    onText(text);
   }
-  text += decoder.decode();
-  renderReading(out, text, false);
-  $("btn-again").hidden = false;
+  return text + decoder.decode();
 }
 
 function showError(msg) {
@@ -435,6 +472,229 @@ function showError(msg) {
   out._secs = null;
   out.innerHTML = `<div class="sec error-box">${escapeHtml(msg)}</div>`;
   $("btn-read").disabled = false;
+}
+
+// ---------- journal (saved in this browser) ----------
+const JOURNAL_KEY = "tarot-journal";
+const MAX_ENTRIES = 300;
+const MAX_FOLLOWUPS = 10; // keep in sync with lib/reading.js
+
+function loadJournal() {
+  try { return JSON.parse(localStorage.getItem(JOURNAL_KEY)) ?? []; } catch { return []; }
+}
+function saveJournal(list) {
+  try { localStorage.setItem(JOURNAL_KEY, JSON.stringify(list)); return true; } catch { return false; }
+}
+// Writes state.entry back into the journal (newest first). Returns false if storage failed.
+function persistEntry() {
+  const e = state.entry;
+  if (!e) return false;
+  const list = loadJournal().filter((x) => x.id !== e.id);
+  list.unshift(e);
+  list.sort((a, b) => b.ts - a.ts);
+  return saveJournal(list.slice(0, MAX_ENTRIES));
+}
+
+async function saveNewEntry(reading) {
+  const tidied = await state.tidy;
+  state.entry = {
+    id: `${Date.now().toString(36)}${randInt(1e6).toString(36)}`,
+    ts: Date.now(),
+    topic: state.topic,
+    spread: state.spread,
+    question: state.question,
+    tidied: tidied && tidied !== state.question ? tidied : null,
+    cards: state.picks.map((p) => ({ id: p.card.id, reversed: p.reversed })),
+    reading,
+    followups: [],
+    note: "",
+  };
+  if (!persistEntry()) $("note-status").textContent = "⚠️ 浏览器存储空间不足，这次占卜没能存进日记。";
+}
+
+function openJournal() {
+  renderJournal();
+  showStep("step-journal");
+}
+
+function fmtTime(ts) {
+  return new Date(ts).toLocaleString("zh-CN", { year: "numeric", month: "long", day: "numeric", hour: "2-digit", minute: "2-digit" });
+}
+
+function renderJournal() {
+  const list = loadJournal();
+  const el = $("journal-list");
+  if (!list.length) {
+    el.innerHTML = '<div class="j-empty">还没有记录。完成一次占卜后，会自动出现在这里。</div>';
+    return;
+  }
+  el.innerHTML = list.map((e) => {
+    const cards = e.cards.map((c) => CARD_BY_ID.get(c.id) && { card: CARD_BY_ID.get(c.id), reversed: c.reversed }).filter(Boolean);
+    const q = e.tidied || e.question || "整体解读";
+    const fu = e.followups?.length ? `<span class="j-meta-item">追问 ${e.followups.length} 次</span>` : "";
+    const note = e.note?.trim() ? `<p class="j-note">✎ ${escapeHtml(e.note.trim().slice(0, 80))}${e.note.trim().length > 80 ? "…" : ""}</p>` : "";
+    return `<article class="j-item" data-id="${escapeHtml(e.id)}">
+      <button type="button" class="j-open" data-open="${escapeHtml(e.id)}" aria-label="打开这条记录">
+        <span class="j-date">${fmtTime(e.ts)}</span>
+        <span class="j-q">${escapeHtml(q)}</span>
+        <span class="j-meta"><span class="pill">${TOPICS[e.topic]?.[0] ?? ""}</span><span class="pill">${SPREADS[e.spread]?.name ?? ""}</span>${fu}</span>
+        <span class="j-cards">${cards.map(({ card, reversed }) =>
+          `<span class="j-card${reversed ? " reversed" : ""}" title="${card.name}${reversed ? "（逆位）" : ""}"><img src="${card.image}" alt="" loading="lazy"></span>`).join("")}</span>
+        ${note}
+      </button>
+      <button type="button" class="j-del" data-del="${escapeHtml(e.id)}">删除</button>
+    </article>`;
+  }).join("");
+}
+
+function onJournalClick(e) {
+  const del = e.target.closest("[data-del]");
+  if (del) {
+    // two taps to delete, so a stray tap can't lose a reading
+    if (!del.classList.contains("armed")) {
+      del.classList.add("armed");
+      del.textContent = "确认删除？";
+      setTimeout(() => { del.classList.remove("armed"); del.textContent = "删除"; }, 3000);
+      return;
+    }
+    saveJournal(loadJournal().filter((x) => x.id !== del.dataset.del));
+    renderJournal();
+    return;
+  }
+  const open = e.target.closest("[data-open]");
+  if (open) {
+    const entry = loadJournal().find((x) => x.id === open.dataset.open);
+    if (entry) openEntry(entry);
+  }
+}
+
+// Restores a saved reading on the reveal screen: cards open, reading, follow-ups and note.
+function openEntry(entry) {
+  state.entry = entry;
+  state.topic = entry.topic;
+  state.spread = entry.spread;
+  state.question = entry.question;
+  state.tidy = Promise.resolve(entry.tidied);
+  state.picks = entry.cards.map((c) => ({ card: CARD_BY_ID.get(c.id), reversed: c.reversed, open: true }));
+  if (state.picks.some((p) => !p.card)) return;
+  startReveal(true);
+  $("btn-read").hidden = true;
+  $("flip-hint").hidden = true;
+  const out = $("reading");
+  out.hidden = false;
+  renderReading(out, entry.reading, false);
+  $("btn-again").hidden = false;
+  $("btn-to-journal").hidden = false;
+  showAfter();
+}
+
+// ---------- after the reading: follow-ups + notes ----------
+function showAfter() {
+  const e = state.entry;
+  $("after").hidden = false;
+  $("note").value = e.note ?? "";
+  $("fu-q").value = "";
+  $("fu-extra").checked = false;
+  $("fu-list").innerHTML = "";
+  (e.followups ?? []).forEach((f, i) => {
+    const item = followupShell(f, i);
+    item.body.innerHTML = blocksToHtml(f.answer.split("\n"));
+  });
+  updateFollowupLeft();
+}
+
+function updateFollowupLeft() {
+  const n = state.entry?.followups?.length ?? 0;
+  const left = MAX_FOLLOWUPS - n;
+  $("btn-fu").disabled = left <= 0;
+  $("fu-q").disabled = left <= 0;
+  $("fu-left").textContent = left <= 0 ? "这次占卜的追问次数已用完，可以再占一次。" : n ? `还可以追问 ${left} 次` : "";
+}
+
+function followupShell(f, i) {
+  const el = document.createElement("div");
+  el.className = "fu-item";
+  const extra = f.extra && CARD_BY_ID.get(f.extra.id);
+  const extraHtml = extra
+    ? `<button type="button" class="fu-card${f.extra.reversed ? " reversed" : ""}" data-extra="${i}" aria-label="放大查看补充牌${extra.name}">
+         <img src="${extra.image}" alt=""><span class="zoom">⌕</span>
+       </button>
+       <div class="fu-card-name"><span class="badge">补充牌</span><strong>${extra.name}<span class="tag ${f.extra.reversed ? "rev" : "up"}">${f.extra.reversed ? "逆位" : "正位"}</span></strong></div>`
+    : "";
+  el.innerHTML = `<div class="fu-q"><span class="fu-label">追问 ${i + 1}</span>${escapeHtml(f.question)}</div>
+    <div class="fu-a${extra ? " has-card" : ""}">${extraHtml}<div class="fu-body sec"></div></div>`;
+  $("fu-list").appendChild(el);
+  return { el, body: el.querySelector(".fu-body") };
+}
+
+async function askFollowup() {
+  const e = state.entry;
+  const question = $("fu-q").value.trim();
+  if (!e || !question) { $("fu-q").focus(); return; }
+  if (e.followups.length >= MAX_FOLLOWUPS) return;
+
+  let extra = null;
+  if ($("fu-extra").checked) {
+    const used = new Set([...e.cards.map((c) => c.id), ...e.followups.filter((f) => f.extra).map((f) => f.extra.id)]);
+    const pool = CARDS.filter((c) => !used.has(c.id));
+    const card = pool[randInt(pool.length)];
+    extra = { id: card.id, reversed: randInt(2) === 1 };
+    new Image().src = card.imageHd;
+  }
+  const f = { question, extra, answer: "" };
+  state.pendingFu = f;
+  const i = e.followups.length;
+  const item = followupShell(f, i);
+  item.body.innerHTML = '<div class="loading-orb">正在聆听牌的低语……</div>';
+  item.el.scrollIntoView({ behavior: "smooth", block: "start" });
+  const btn = $("btn-fu");
+  btn.disabled = true;
+  $("fu-q").value = "";
+  $("fu-extra").checked = false;
+
+  const res = await apiPost("/api/followup", JSON.stringify({
+    question: e.question, topic: e.topic, spread: e.spread, cards: e.cards, reading: e.reading,
+    history: e.followups.map(({ question, extra, answer }) => ({ question, extra, answer })),
+    followup: { question, extra },
+  }));
+  if (res.cancelled || res.error) {
+    state.pendingFu = null;
+    item.el.remove();
+    $("fu-q").value = question;
+    if (res.error) {
+      const err = document.createElement("div");
+      err.className = "fu-error";
+      err.textContent = res.error;
+      $("fu-list").appendChild(err);
+      setTimeout(() => err.remove(), 8000);
+    }
+    btn.disabled = false;
+    return;
+  }
+  const text = await readStream(res, (t) => {
+    item.body.innerHTML = blocksToHtml(t.split("\n"));
+    item.body.classList.add("typing");
+  });
+  item.body.classList.remove("typing");
+  item.body.innerHTML = blocksToHtml(text.split("\n"));
+  f.answer = text.trim();
+  state.pendingFu = null;
+  if (f.answer) {
+    e.followups.push(f);
+    persistEntry();
+  }
+  updateFollowupLeft();
+}
+
+let noteTimer;
+function onNoteInput() {
+  if (!state.entry) return;
+  $("note-status").textContent = "正在保存……";
+  clearTimeout(noteTimer);
+  noteTimer = setTimeout(() => {
+    state.entry.note = $("note").value;
+    $("note-status").textContent = persistEntry() ? "笔记已保存 ✓" : "⚠️ 浏览器存储空间不足，笔记没能保存。";
+  }, 500);
 }
 
 // ---------- password ----------
@@ -572,6 +832,22 @@ async function init() {
     const t = e.target.closest("[data-pick]");
     if (t) openCardDetail(Number(t.dataset.pick));
   });
+  $("fu-list").addEventListener("click", (e) => {
+    const t = e.target.closest("[data-extra]");
+    const i = t && Number(t.dataset.extra);
+    const f = t && state.entry?.followups[i];
+    const extra = f?.extra ?? (t && i === state.entry?.followups.length ? state.pendingFu?.extra : null);
+    if (extra) openCardInfo({ card: CARD_BY_ID.get(extra.id), reversed: extra.reversed }, `补充牌 · 追问 ${i + 1}`);
+  });
+  $("btn-fu").onclick = askFollowup;
+  $("fu-q").addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) askFollowup();
+  });
+  $("note").addEventListener("input", onNoteInput);
+  $("btn-journal").onclick = openJournal;
+  $("btn-to-journal").onclick = openJournal;
+  $("btn-journal-back").onclick = () => showStep("step-ask");
+  $("journal-list").addEventListener("click", onJournalClick);
   const cd = $("card-dialog");
   $("cd-close").onclick = () => cd.close();
   cd.addEventListener("click", (e) => { if (e.target === cd) cd.close(); });
@@ -582,6 +858,8 @@ async function init() {
   btn.disabled = true;
   btn.firstElementChild.textContent = "加载中……";
   CARDS = await (await fetch("data/cards.json")).json();
+  CARD_BY_ID = new Map(CARDS.map((c) => [c.id, c]));
+  $("btn-journal").disabled = false;
   for (const c of CARDS) { const img = new Image(); img.src = c.image; }
   btn.disabled = false;
   btn.firstElementChild.textContent = "开始洗牌";
