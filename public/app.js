@@ -196,8 +196,9 @@ async function requestReading() {
     return;
   }
   if (!res.ok) {
-    let msg = "解读失败，请稍后再试。";
-    try { msg = (await res.json()).error ?? msg; } catch {}
+    let msg = `解读失败（服务器返回 ${res.status}）`;
+    const raw = await res.text().catch(() => "");
+    try { msg = JSON.parse(raw).error ?? msg; } catch { if (raw) msg += `：${raw.slice(0, 200)}`; }
     out.innerHTML = `<p class="error">${escapeHtml(msg)}</p>`;
     btn.disabled = false;
     return;
