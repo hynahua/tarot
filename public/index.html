@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>塔罗占卜</title>
+  <meta name="theme-color" content="#120f24">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🔮</text></svg>">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="stars" aria-hidden="true"></div>
+  <main>
+    <header class="site-head">
+      <p class="eyebrow">✦ Tarot ✦</p>
+      <h1>塔罗占卜</h1>
+    </header>
+
+    <!-- 1. 提问 -->
+    <section id="step-ask" class="panel">
+      <label class="field-label" for="question">你想问什么？</label>
+      <textarea id="question" rows="3" maxlength="500" placeholder="例如：接下来三个月，我的工作会有什么变化？（也可以不写，做整体解读）"></textarea>
+
+      <p class="field-label">主题</p>
+      <div class="chips" id="topics" role="radiogroup" aria-label="主题"></div>
+
+      <p class="field-label">牌阵</p>
+      <div class="chips" id="spreads" role="radiogroup" aria-label="牌阵"></div>
+
+      <button class="primary" id="btn-shuffle">开始洗牌</button>
+    </section>
+
+    <!-- 2. 抽牌 -->
+    <section id="step-draw" class="panel" hidden>
+      <p class="hint" id="draw-hint"></p>
+      <div class="deck" id="deck"></div>
+      <div class="row">
+        <button class="ghost" id="btn-back">返回</button>
+      </div>
+    </section>
+
+    <!-- 3. 翻牌 + 解读 -->
+    <section id="step-reveal" hidden>
+      <div class="panel summary" id="summary"></div>
+      <div class="spread" id="spread"></div>
+      <p class="hint center" id="flip-hint">点击卡牌翻开</p>
+      <div class="row center">
+        <button class="primary" id="btn-read" disabled>开始解读</button>
+      </div>
+      <article class="panel reading" id="reading" hidden aria-live="polite"></article>
+      <div class="row center">
+        <button class="ghost" id="btn-again" hidden>再占一次</button>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="pw-dialog">
+    <form method="dialog" id="pw-form">
+      <h2>请输入访问密码</h2>
+      <input type="password" id="pw-input" autocomplete="current-password" required>
+      <p class="error" id="pw-error" hidden>密码不正确，请再试一次。</p>
+      <button class="primary" type="submit">确定</button>
+    </form>
+  </dialog>
+
+  <script src="app.js" type="module"></script>
+</body>
+</html>

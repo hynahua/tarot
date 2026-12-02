@@ -1,0 +1,9 @@
+{
+  "outputDirectory": "public",
+  "functions": {
+    "api/reading.js": {
+      "includeFiles": "public/data/cards.json",
+      "maxDuration": 300
+    }
+  }
+}
