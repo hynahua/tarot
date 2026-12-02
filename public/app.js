@@ -86,18 +86,18 @@ function layoutDeck() {
   const table = $("deck");
   const W = Math.min(table.clientWidth || 600, 900);
   const mobile = W < 600;
-  const w = mobile ? 44 : 64;
+  const w = mobile ? 42 : 60;
   const h = (w * 527) / 300;
-  const spread = mobile ? 26 : 34; // max rotation in degrees
+  const spread = mobile ? 16 : 20; // max rotation in degrees
   // rotated edge cards swing outwards by about h·sin(angle); keep them inside
   const pad = Math.ceil(h * Math.sin((spread * Math.PI) / 180) * 0.9);
-  const sag = mobile ? 26 : 34;
+  const sag = mobile ? 14 : 22;
 
   table.querySelectorAll(".arc").forEach((arc, r) => {
     const cards = [...arc.children];
     arc.style.width = `${W}px`;
     arc.style.height = `${h + sag + 14}px`;
-    arc.style.marginTop = r === 0 ? "0" : `${-h * 0.35}px`;
+    arc.style.marginTop = r === 0 ? "0" : `${-h * 0.3}px`;
     const step = (W - w - 2 * pad) / Math.max(cards.length - 1, 1);
     cards.forEach((c, i) => {
       const t = cards.length === 1 ? 0.5 : i / (cards.length - 1);
@@ -121,7 +121,7 @@ function startDraw() {
   const table = $("deck");
   table.innerHTML = "";
   table.classList.add("shuffling");
-  const rows = window.innerWidth < 600 ? 3 : 2;
+  const rows = window.innerWidth < 600 ? 5 : 3;
   const per = Math.ceil(state.deck.length / rows);
   for (let r = 0; r < rows; r++) {
     const arc = document.createElement("div");
@@ -132,14 +132,16 @@ function startDraw() {
       b.className = "deck-card";
       b.style.animationDelay = `${(r * per + i) * 10}ms`;
       b.setAttribute("aria-label", `第 ${r * per + i + 1} 张牌`);
-      b.innerHTML = '<span class="back"></span>';
-      b.onclick = () => pick(entry, b);
+      b.innerHTML = '<span class="back"></span><span class="confirm-tip">再点一次确认</span>';
+      b.onclick = (e) => { e.stopPropagation(); pick(entry, b); };
       b.disabled = true;
       arc.appendChild(b);
     });
     table.appendChild(arc);
   }
 
+  state.preview = null;
+  table.onclick = () => clearPreview();
   $("tray").innerHTML = '<span class="slot-mini"></span>'.repeat(need);
   $("draw-hint").textContent = "正在洗牌……请在心里默念你的问题";
   showStep("step-draw");
@@ -154,12 +156,32 @@ function startDraw() {
 
 function updateDrawHint(need) {
   const left = need - state.picks.length;
-  $("draw-hint").textContent = left > 0 ? `凭直觉选出 ${need} 张牌 · 还差 ${left} 张` : "牌已选好";
+  $("draw-hint").textContent =
+    left <= 0 ? "牌已选好"
+    : state.preview ? `再点一次这张牌确认 · 或点别的牌换一张`
+    : `凭直觉选出 ${need} 张牌 · 还差 ${left} 张`;
 }
 
+function clearPreview() {
+  if (!state.preview) return;
+  state.preview.btn.classList.remove("preview");
+  state.preview = null;
+  updateDrawHint(SPREADS[state.spread].positions.length);
+}
+
+// Two-step pick: first click lifts the card out as a preview, second click confirms it.
 function pick(entry, btn) {
   const need = SPREADS[state.spread].positions.length;
   if (state.picks.length >= need) return;
+  if (state.preview?.btn !== btn) {
+    if (state.preview) state.preview.btn.classList.remove("preview");
+    state.preview = { entry, btn };
+    btn.classList.add("preview");
+    updateDrawHint(need);
+    return;
+  }
+  btn.classList.remove("preview");
+  state.preview = null;
   state.picks.push(entry);
   btn.classList.add("taken");
   const slot = $("tray").children[state.picks.length - 1];
