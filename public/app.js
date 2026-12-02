@@ -13,6 +13,41 @@ const SPREADS = {
     positions: ["现状", "阻碍", "根基", "过去", "目标与可能", "近期未来", "自我", "外在环境", "希望与恐惧", "最终结果"],
   },
 };
+// Per-topic guidance for the question box: what to mention, a placeholder,
+// and example questions the user can tap to fill in.
+const TOPIC_GUIDE = {
+  general: {
+    tip: "说说你最近关心的事，或者想看哪一段时间的整体状态。",
+    ph: "例如：接下来一个月，我整体的状态会怎样？需要特别留意什么？",
+    ex: ["接下来一个月，我需要特别留意什么？", "我最近总觉得卡住了，问题出在哪里？", "今年剩下的时间，我最该把精力放在哪里？"],
+  },
+  love: {
+    tip: "说说你现在的感情状态（单身、暧昧、恋爱中、刚分开）和你最在意的点。",
+    ph: "例如：我们在一起两年，最近常常吵架，这段关系接下来会怎么发展？",
+    ex: ["我现在单身，接下来半年有机会遇到合适的人吗？", "我和对方暧昧了一段时间，对方是怎么想的？", "分开三个月了，我还该不该挽回这段感情？"],
+  },
+  career: {
+    tip: "说说你的处境（在职、求职、读书、备考）和想看的时间范围，越具体越好。",
+    ph: "例如：接下来三个月，我的工作会有什么变化？我该不该考虑换工作？",
+    ex: ["接下来三个月，我的工作会有什么变化？", "我在纠结要不要跳槽，留下和离开各会怎样？", "这次考试或申请，我需要在哪方面多下功夫？"],
+  },
+  money: {
+    tip: "说说你关心的是收入、开销、存钱，还是某个具体的财务决定。",
+    ph: "例如：接下来半年我的收入会有起色吗？我该怎么调整花钱和存钱的习惯？",
+    ex: ["接下来半年，我的财务状况会怎么变化？", "我最近花钱有点失控，问题出在哪里？", "我在考虑做副业增加收入，这个方向适合我吗？"],
+  },
+  people: {
+    tip: "说说是和谁的关系（同事、朋友、家人），以及具体是什么让你困扰。",
+    ph: "例如：最近和一位同事关系很紧张，我该怎么和对方相处？",
+    ex: ["我和一位老朋友最近疏远了，这段友谊还能修复吗？", "和领导相处让我很累，我该怎么调整？", "和家人在一件事上意见不合，我该怎么沟通？"],
+  },
+  health: {
+    tip: "说说你最近的身心状态，比如压力、睡眠、情绪或想养成的习惯。塔罗不能代替医生的意见。",
+    ph: "例如：最近压力很大、总是睡不好，我该怎么调整自己的状态？",
+    ex: ["最近压力很大，我该怎么照顾好自己的情绪？", "我想养成规律运动的习惯，是什么在阻碍我？", "这段时间总觉得很疲惫，我需要关注哪些方面？"],
+  },
+};
+
 const ROMAN = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"];
 
 const $ = (id) => document.getElementById(id);
@@ -72,8 +107,37 @@ function renderOptions() {
     const mini = `<span class="mini${n > 3 ? " celtic" : ""}">${"<i></i>".repeat(n > 3 ? 8 : n)}</span>`;
     return `<button type="button" class="spread-opt" role="radio" data-key="${k}" aria-checked="${k === state.spread}">${mini}<b>${s.name}</b><small>${n} 张 · ${s.desc}</small></button>`;
   }).join("");
-  radioGroup($("topics"), (k) => (state.topic = k));
+  radioGroup($("topics"), (k) => { state.topic = k; renderGuide(); });
+  $("examples").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-ex]");
+    if (!b) return;
+    const q = $("question");
+    q.value = b.dataset.ex;
+    q.focus();
+    q.setSelectionRange(q.value.length, q.value.length);
+    updateExamples();
+  });
+  $("question").addEventListener("input", updateExamples);
+  renderGuide();
   radioGroup($("spreads"), (k) => (state.spread = k));
+}
+
+// Topic-specific tip, placeholder and tappable example questions.
+function renderGuide() {
+  const g = TOPIC_GUIDE[state.topic];
+  $("q-guide").textContent = g.tip;
+  $("question").placeholder = `${g.ph}\n也可以留空，做这个主题的整体解读`;
+  $("examples").innerHTML = `<span class="ex-label">试试这样问：</span>` +
+    g.ex.map((q) => `<button type="button" class="ex" data-ex="${escapeHtml(q)}">${escapeHtml(q)}</button>`).join("");
+  updateExamples();
+}
+
+// Examples only help when the box is empty or holds an example; hide them
+// once the user writes their own question so a tap can't wipe it out.
+function updateExamples() {
+  const v = $("question").value.trim();
+  const own = v && !Object.values(TOPIC_GUIDE).some((g) => g.ex.includes(v));
+  $("examples").hidden = Boolean(own);
 }
 
 function showStep(id) {

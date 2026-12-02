@@ -39,13 +39,15 @@
     <!-- 1. 提问 -->
     <section id="step-ask" class="panel ornate">
       <div class="field">
-        <label class="field-label" for="question"><span class="num">I</span>你想问什么？</label>
-        <textarea id="question" rows="3" maxlength="500" placeholder="例如：接下来三个月，我的工作会有什么变化？&#10;也可以留空，做整体解读"></textarea>
+        <p class="field-label"><span class="num">I</span>选择主题</p>
+        <div class="chips" id="topics" role="radiogroup" aria-label="主题"></div>
       </div>
 
       <div class="field">
-        <p class="field-label"><span class="num">II</span>选择主题</p>
-        <div class="chips" id="topics" role="radiogroup" aria-label="主题"></div>
+        <label class="field-label" for="question"><span class="num">II</span>你想问什么？</label>
+        <p class="q-guide" id="q-guide"></p>
+        <textarea id="question" rows="4" maxlength="500"></textarea>
+        <div class="examples" id="examples" aria-label="示例问题"></div>
       </div>
 
       <div class="field">

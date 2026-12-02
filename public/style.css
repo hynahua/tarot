@@ -132,6 +132,19 @@ textarea:focus, input:focus { outline: none; border-color: var(--gold); box-shad
   box-shadow: 0 4px 20px rgba(224, 187, 110, .35);
 }
 
+/* question guidance + tappable examples */
+.q-guide { margin: -4px 0 10px; color: var(--muted); font-size: 14px; line-height: 1.6; }
+.examples { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
+.examples[hidden] { display: none; }
+.ex-label { color: var(--faint); font-size: 13px; }
+.ex {
+  font: inherit; font-size: 13px; line-height: 1.4; text-align: left; cursor: pointer;
+  color: var(--ink); background: rgba(224, 187, 110, .06);
+  border: 1px dashed rgba(224, 187, 110, .4); border-radius: 10px; padding: 6px 12px;
+  transition: all .2s ease;
+}
+.ex:hover { border-style: solid; border-color: var(--gold); background: rgba(224, 187, 110, .12); }
+
 /* spread option cards */
 .spread-options { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
 .spread-opt {
