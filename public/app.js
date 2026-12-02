@@ -1,18 +1,19 @@
 // 塔罗占卜 front end: ask → shuffle & draw → flip → stream AI reading.
 // Keep TOPICS / SPREADS in sync with lib/reading.js.
 const TOPICS = {
-  general: "综合运势", love: "感情", career: "事业与学业",
-  money: "财运", people: "人际关系", health: "身心健康",
+  general: ["综合运势", "✧"], love: ["感情", "♡"], career: ["事业与学业", "♜"],
+  money: ["财运", "◈"], people: ["人际关系", "☍"], health: ["身心健康", "❀"],
 };
 const SPREADS = {
-  single: { name: "每日一牌", positions: ["今日指引"] },
-  timeline: { name: "过去·现在·未来", positions: ["过去", "现在", "未来"] },
-  advice: { name: "现状·阻碍·建议", positions: ["现状", "阻碍", "建议"] },
+  single: { name: "每日一牌", desc: "一个简单的指引", positions: ["今日指引"] },
+  timeline: { name: "过去·现在·未来", desc: "看清事情的走向", positions: ["过去", "现在", "未来"] },
+  advice: { name: "现状·阻碍·建议", desc: "找到卡住的地方", positions: ["现状", "阻碍", "建议"] },
   celtic: {
-    name: "凯尔特十字",
+    name: "凯尔特十字", desc: "全面深入的分析",
     positions: ["现状", "阻碍", "根基", "过去", "目标与可能", "近期未来", "自我", "外在环境", "希望与恐惧", "最终结果"],
   },
 };
+const ROMAN = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"];
 
 const $ = (id) => document.getElementById(id);
 const state = { topic: "general", spread: "timeline", question: "", deck: [], picks: [] };
@@ -39,23 +40,40 @@ function shuffled(arr) {
   return a;
 }
 
-// ---------- step 1: ask ----------
-function renderChips(el, entries, current, onPick) {
-  el.innerHTML = "";
-  for (const [key, label, extra] of entries) {
-    const b = document.createElement("button");
-    b.type = "button";
-    b.className = "chip";
-    b.setAttribute("role", "radio");
-    b.setAttribute("aria-checked", String(key === current));
-    b.innerHTML = label + (extra ? `<small>${extra}</small>` : "");
-    b.onclick = () => {
-      el.querySelectorAll(".chip").forEach((c) => c.setAttribute("aria-checked", "false"));
-      b.setAttribute("aria-checked", "true");
-      onPick(key);
-    };
-    el.appendChild(b);
+// ---------- sky ----------
+function makeStars() {
+  const field = $("starfield");
+  const n = window.innerWidth < 600 ? 70 : 130;
+  for (let i = 0; i < n; i++) {
+    const s = document.createElement("span");
+    const size = Math.random() < 0.85 ? 1 + Math.random() : 2 + Math.random() * 1.5;
+    s.className = "star" + (Math.random() < 0.15 ? " gold" : "");
+    s.style.cssText = `left:${Math.random() * 100}%;top:${Math.random() * 100}%;width:${size}px;height:${size}px;--d:${3 + Math.random() * 5}s;--delay:${-Math.random() * 6}s`;
+    field.appendChild(s);
   }
+}
+
+// ---------- step 1: ask ----------
+function radioGroup(el, onPick) {
+  el.addEventListener("click", (e) => {
+    const b = e.target.closest("[role=radio]");
+    if (!b) return;
+    el.querySelectorAll("[role=radio]").forEach((c) => c.setAttribute("aria-checked", String(c === b)));
+    onPick(b.dataset.key);
+  });
+}
+
+function renderOptions() {
+  $("topics").innerHTML = Object.entries(TOPICS).map(([k, [label, ico]]) =>
+    `<button type="button" class="chip" role="radio" data-key="${k}" aria-checked="${k === state.topic}"><span class="ico">${ico}</span>${label}</button>`,
+  ).join("");
+  $("spreads").innerHTML = Object.entries(SPREADS).map(([k, s]) => {
+    const n = s.positions.length;
+    const mini = `<span class="mini${n > 3 ? " celtic" : ""}">${"<i></i>".repeat(n > 3 ? 8 : n)}</span>`;
+    return `<button type="button" class="spread-opt" role="radio" data-key="${k}" aria-checked="${k === state.spread}">${mini}<b>${s.name}</b><small>${n} 张 · ${s.desc}</small></button>`;
+  }).join("");
+  radioGroup($("topics"), (k) => (state.topic = k));
+  radioGroup($("spreads"), (k) => (state.spread = k));
 }
 
 function showStep(id) {
@@ -63,40 +81,80 @@ function showStep(id) {
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
-// ---------- step 2: draw ----------
+// ---------- step 2: draw (cards fanned in arcs) ----------
+function layoutDeck() {
+  const table = $("deck");
+  const W = Math.min(table.clientWidth || 600, 900);
+  const mobile = W < 600;
+  const w = mobile ? 44 : 64;
+  const h = (w * 527) / 300;
+  const spread = mobile ? 26 : 34; // max rotation in degrees
+  // rotated edge cards swing outwards by about h·sin(angle); keep them inside
+  const pad = Math.ceil(h * Math.sin((spread * Math.PI) / 180) * 0.9);
+  const sag = mobile ? 26 : 34;
+
+  table.querySelectorAll(".arc").forEach((arc, r) => {
+    const cards = [...arc.children];
+    arc.style.width = `${W}px`;
+    arc.style.height = `${h + sag + 14}px`;
+    arc.style.marginTop = r === 0 ? "0" : `${-h * 0.35}px`;
+    const step = (W - w - 2 * pad) / Math.max(cards.length - 1, 1);
+    cards.forEach((c, i) => {
+      const t = cards.length === 1 ? 0.5 : i / (cards.length - 1);
+      const ang = -spread + 2 * spread * t;
+      const drop = (1 - Math.cos((ang * Math.PI) / 180)) / (1 - Math.cos((spread * Math.PI) / 180)) * sag;
+      c.style.setProperty("--w", `${w}px`);
+      c.style.setProperty("--r", `${ang}deg`);
+      c.style.setProperty("--y", "0px");
+      c.style.left = `${pad + i * step}px`;
+      c.style.bottom = `${sag - drop}px`;
+    });
+  });
+}
+
 function startDraw() {
   state.question = $("question").value.trim();
   state.picks = [];
   state.deck = shuffled(CARDS).map((card) => ({ card, reversed: randInt(2) === 1 }));
   const need = SPREADS[state.spread].positions.length;
 
-  const deckEl = $("deck");
-  deckEl.innerHTML = "";
-  deckEl.classList.add("shuffling");
-  state.deck.forEach((entry, i) => {
-    const b = document.createElement("button");
-    b.type = "button";
-    b.className = "deck-card";
-    b.style.animationDelay = `${Math.min(i * 8, 500)}ms`;
-    b.setAttribute("aria-label", `第 ${i + 1} 张牌`);
-    b.innerHTML = '<span class="back"></span>';
-    b.onclick = () => pick(entry, b);
-    b.disabled = true;
-    deckEl.appendChild(b);
-  });
+  const table = $("deck");
+  table.innerHTML = "";
+  table.classList.add("shuffling");
+  const rows = window.innerWidth < 600 ? 3 : 2;
+  const per = Math.ceil(state.deck.length / rows);
+  for (let r = 0; r < rows; r++) {
+    const arc = document.createElement("div");
+    arc.className = "arc";
+    state.deck.slice(r * per, (r + 1) * per).forEach((entry, i) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "deck-card";
+      b.style.animationDelay = `${(r * per + i) * 10}ms`;
+      b.setAttribute("aria-label", `第 ${r * per + i + 1} 张牌`);
+      b.innerHTML = '<span class="back"></span>';
+      b.onclick = () => pick(entry, b);
+      b.disabled = true;
+      arc.appendChild(b);
+    });
+    table.appendChild(arc);
+  }
+
+  $("tray").innerHTML = '<span class="slot-mini"></span>'.repeat(need);
   $("draw-hint").textContent = "正在洗牌……请在心里默念你的问题";
   showStep("step-draw");
+  requestAnimationFrame(layoutDeck);
 
   setTimeout(() => {
-    deckEl.classList.remove("shuffling");
-    deckEl.querySelectorAll(".deck-card").forEach((b) => (b.disabled = false));
+    table.classList.remove("shuffling");
+    table.querySelectorAll(".deck-card").forEach((b) => (b.disabled = false));
     updateDrawHint(need);
-  }, 1600);
+  }, 1800);
 }
 
 function updateDrawHint(need) {
   const left = need - state.picks.length;
-  $("draw-hint").textContent = `凭直觉选出 ${need} 张牌（还差 ${left} 张）`;
+  $("draw-hint").textContent = left > 0 ? `凭直觉选出 ${need} 张牌 · 还差 ${left} 张` : "牌已选好";
 }
 
 function pick(entry, btn) {
@@ -104,16 +162,19 @@ function pick(entry, btn) {
   if (state.picks.length >= need) return;
   state.picks.push(entry);
   btn.classList.add("taken");
+  const slot = $("tray").children[state.picks.length - 1];
+  slot.classList.add("filled");
+  slot.innerHTML = '<span class="back"></span>';
   updateDrawHint(need);
-  if (state.picks.length === need) setTimeout(startReveal, 500);
+  if (state.picks.length === need) setTimeout(startReveal, 700);
 }
 
 // ---------- step 3: reveal ----------
 function startReveal() {
   const spread = SPREADS[state.spread];
   $("summary").innerHTML =
-    `<p class="q">${escapeHtml(state.question || "（整体解读）")}</p>` +
-    `<p class="hint" style="margin:0">${TOPICS[state.topic]} · ${spread.name}</p>`;
+    `<p class="q">${escapeHtml(state.question || "请为我做一次整体解读")}</p>` +
+    `<div class="meta"><span class="pill">${TOPICS[state.topic][0]}</span><span class="pill">${spread.name}</span></div>`;
 
   const el = $("spread");
   el.className = `spread n${spread.positions.length}`;
@@ -123,12 +184,12 @@ function startReveal() {
     const slot = document.createElement("div");
     slot.className = "slot";
     slot.innerHTML = `
-      <div class="pos">${i + 1}. ${spread.positions[i]}</div>
+      <div class="pos"><b>${ROMAN[i]}</b>${spread.positions[i]}</div>
       <button type="button" class="flip" aria-label="翻开第 ${i + 1} 张牌">
         <span class="flip-inner">
           <span class="back"></span>
           <span class="face ${reversed ? "reversed" : ""}">
-            <img src="${card.image}" alt="${card.name}${reversed ? "（逆位）" : ""}" loading="eager">
+            <img src="${card.image}" alt="${card.name}${reversed ? "（逆位）" : ""}">
           </span>
         </span>
       </button>
@@ -137,21 +198,22 @@ function startReveal() {
     flipBtn.onclick = () => {
       if (flipBtn.classList.contains("open")) return;
       flipBtn.classList.add("open");
+      slot.classList.add("open");
       entry.open = true;
       const side = reversed ? card.reversed : card.upright;
       slot.querySelector(".name").innerHTML =
-        `${card.name}<span class="tag ${reversed ? "rev" : "up"}">${reversed ? "逆位" : "正位"}</span>` +
+        `<strong>${card.name}<span class="tag ${reversed ? "rev" : "up"}">${reversed ? "逆位" : "正位"}</span></strong>` +
         `<small>${side.keywords}</small>`;
       const allOpen = state.picks.every((p) => p.open);
       $("btn-read").disabled = !allOpen;
-      $("flip-hint").textContent = allOpen ? "牌已全部翻开" : "点击卡牌翻开";
+      $("flip-hint").textContent = allOpen ? "牌已全部翻开，准备好了就开始解读吧" : "点击卡牌，逐一翻开";
     };
     el.appendChild(slot);
   });
 
   $("btn-read").disabled = true;
   $("btn-read").hidden = false;
-  $("flip-hint").textContent = "点击卡牌翻开";
+  $("flip-hint").textContent = "点击卡牌，逐一翻开";
   $("flip-hint").hidden = false;
   $("reading").hidden = true;
   $("reading").innerHTML = "";
@@ -165,7 +227,7 @@ async function requestReading() {
   btn.disabled = true;
   const out = $("reading");
   out.hidden = false;
-  out.innerHTML = '<p class="loading cursor">正在为你解读</p>';
+  out.innerHTML = '<div class="loading-orb">正在聆听牌的低语……</div>';
   out.scrollIntoView({ behavior: "smooth", block: "start" });
 
   const body = JSON.stringify({
@@ -183,9 +245,7 @@ async function requestReading() {
       body,
     });
   } catch {
-    out.innerHTML = '<p class="error">网络连接失败，请稍后再试。</p>';
-    btn.disabled = false;
-    return;
+    return showError("网络连接失败，请稍后再试。");
   }
 
   if (res.status === 401) {
@@ -199,9 +259,7 @@ async function requestReading() {
     let msg = `解读失败（服务器返回 ${res.status}）`;
     const raw = await res.text().catch(() => "");
     try { msg = JSON.parse(raw).error ?? msg; } catch { if (raw) msg += `：${raw.slice(0, 200)}`; }
-    out.innerHTML = `<p class="error">${escapeHtml(msg)}</p>`;
-    btn.disabled = false;
-    return;
+    return showError(msg);
   }
 
   btn.hidden = true;
@@ -213,12 +271,17 @@ async function requestReading() {
     const { value, done } = await reader.read();
     if (done) break;
     text += decoder.decode(value, { stream: true });
-    out.innerHTML = renderMarkdown(text);
-    out.lastElementChild?.classList.add("cursor");
+    renderReading(out, text, true);
   }
   text += decoder.decode();
-  out.innerHTML = renderMarkdown(text);
+  renderReading(out, text, false);
   $("btn-again").hidden = false;
+}
+
+function showError(msg) {
+  const out = $("reading");
+  out.innerHTML = `<div class="sec error-box">${escapeHtml(msg)}</div>`;
+  $("btn-read").disabled = false;
 }
 
 // ---------- password ----------
@@ -242,57 +305,95 @@ function askPassword(wasWrong) {
   });
 }
 
-// ---------- tiny markdown renderer (headings, bold, lists, paragraphs) ----------
+// ---------- structured reading renderer ----------
+// The model writes "### heading" sections: one per card, then 整体解读, then 给你的建议.
 function escapeHtml(s) {
-  return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 }
 function inline(s) {
-  return escapeHtml(s).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>").replace(/(^|[^*])\*([^*]+)\*/g, "$1<em>$2</em>");
+  return escapeHtml(s).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
 }
-function renderMarkdown(md) {
+function blocksToHtml(lines) {
   const html = [];
   let list = null;
-  const closeList = () => { if (list) { html.push(`</${list}>`); list = null; } };
-  for (const raw of md.split("\n")) {
-    const line = raw.trimEnd();
+  const close = () => { if (list) { html.push(`</${list}>`); list = null; } };
+  for (const raw of lines) {
+    const line = raw.trim();
     let m;
-    if ((m = line.match(/^#{1,6}\s+(.*)/))) { closeList(); html.push(`<h3>${inline(m[1])}</h3>`); }
-    else if ((m = line.match(/^\s*[-*•]\s+(.*)/))) {
-      if (list !== "ul") { closeList(); html.push("<ul>"); list = "ul"; }
-      html.push(`<li>${inline(m[1])}</li>`);
-    } else if ((m = line.match(/^\s*\d+[.、)]\s+(.*)/))) {
-      if (list !== "ol") { closeList(); html.push("<ol>"); list = "ol"; }
-      html.push(`<li>${inline(m[1])}</li>`);
-    } else if (/^\s*(---+|\*\*\*+)\s*$/.test(line)) { closeList(); }
-    else if (line.trim() === "") { closeList(); }
-    else { closeList(); html.push(`<p>${inline(line)}</p>`); }
+    if ((m = line.match(/^>\s?(.*)/))) { close(); if (m[1]) html.push(`<blockquote>${inline(m[1])}</blockquote>`); }
+    else if ((m = line.match(/^[-*•]\s+(.*)/))) { if (list !== "ul") { close(); html.push("<ul>"); list = "ul"; } html.push(`<li>${inline(m[1])}</li>`); }
+    else if ((m = line.match(/^\d+[.、)]\s+(.*)/))) { if (list !== "ol") { close(); html.push("<ol>"); list = "ol"; } html.push(`<li>${inline(m[1])}</li>`); }
+    else if (!line || /^(---+|\*\*\*+)$/.test(line)) close();
+    else { close(); html.push(`<p>${inline(line)}</p>`); }
   }
-  closeList();
+  close();
   return html.join("");
+}
+
+function findCard(heading, index) {
+  // match by card name (longest first so 「权杖王后」 never matches a shorter name)
+  const byName = [...state.picks].sort((a, b) => b.card.name.length - a.card.name.length)
+    .find((p) => heading.includes(p.card.name));
+  return byName ?? state.picks[index];
+}
+
+function renderReading(out, text, streaming) {
+  const spread = SPREADS[state.spread];
+  const sections = [];
+  let cur = { heading: null, lines: [] };
+  for (const line of text.split("\n")) {
+    const m = line.match(/^#{1,6}\s+(.*)/);
+    if (m) { if (cur.heading || cur.lines.some((l) => l.trim())) sections.push(cur); cur = { heading: m[1].trim(), lines: [] }; }
+    else cur.lines.push(line);
+  }
+  sections.push(cur);
+
+  let cardIdx = 0;
+  const html = ['<h2 class="reading-title">牌 的 启 示</h2>'];
+  sections.forEach((sec, si) => {
+    const body = blocksToHtml(sec.lines);
+    const last = si === sections.length - 1;
+    const typing = streaming && last ? " typing" : "";
+    if (!sec.heading) { if (body) html.push(`<section class="sec">${body}</section>`); return; }
+    const h = sec.heading;
+    if (/整体|总结/.test(h)) {
+      html.push(`<section class="sec sec-summary"><div class="sec-head"><span class="badge">✦ SUMMARY ✦</span><h3>整体解读</h3></div><div class="sec-body${typing}">${body}</div></section>`);
+    } else if (/建议/.test(h)) {
+      html.push(`<section class="sec sec-advice"><div class="sec-head"><span class="badge">GUIDANCE</span><h3>给你的建议</h3></div><div class="sec-body${typing}">${body}</div></section>`);
+    } else {
+      const entry = findCard(h, cardIdx);
+      const i = entry ? state.picks.indexOf(entry) : cardIdx;
+      cardIdx++;
+      const pos = spread.positions[i] ?? "";
+      const title = entry
+        ? `${escapeHtml(entry.card.name)}<span class="tag ${entry.reversed ? "rev" : "up"}">${entry.reversed ? "逆位" : "正位"}</span>`
+        : inline(h);
+      const thumb = entry
+        ? `<div class="thumb${entry.reversed ? " reversed" : ""}"><img src="${entry.card.image}" alt=""></div>`
+        : "";
+      html.push(`<section class="sec sec-card">${thumb}<div class="sec-head"><span class="badge">CARD ${ROMAN[i] ?? i + 1} · ${escapeHtml(pos)}</span><h3>${title}</h3></div><div class="sec-body${typing}">${body}</div></section>`);
+    }
+  });
+  out.innerHTML = html.join("");
 }
 
 // ---------- init ----------
 async function init() {
-  renderChips($("topics"), Object.entries(TOPICS).map(([k, v]) => [k, v]), state.topic, (k) => (state.topic = k));
-  renderChips(
-    $("spreads"),
-    Object.entries(SPREADS).map(([k, v]) => [k, v.name, `${v.positions.length}张`]),
-    state.spread,
-    (k) => (state.spread = k),
-  );
+  makeStars();
+  renderOptions();
   $("btn-shuffle").onclick = startDraw;
   $("btn-back").onclick = () => showStep("step-ask");
   $("btn-read").onclick = requestReading;
   $("btn-again").onclick = () => { $("question").value = ""; showStep("step-ask"); };
+  window.addEventListener("resize", () => { if (!$("step-draw").hidden) layoutDeck(); });
 
   const btn = $("btn-shuffle");
   btn.disabled = true;
-  btn.textContent = "加载中……";
+  btn.firstElementChild.textContent = "加载中……";
   CARDS = await (await fetch("data/cards.json")).json();
-  // warm the image cache so flips are instant
   for (const c of CARDS) { const img = new Image(); img.src = c.image; }
   btn.disabled = false;
-  btn.textContent = "开始洗牌";
+  btn.firstElementChild.textContent = "开始洗牌";
 }
 
 init();
