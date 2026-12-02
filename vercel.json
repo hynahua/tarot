@@ -9,6 +9,9 @@
     },
     "api/followup.js": {
       "maxDuration": 300
+    },
+    "api/journal.js": {
+      "maxDuration": 30
     }
   }
 }

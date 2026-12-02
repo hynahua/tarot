@@ -644,3 +644,6 @@ dialog h2 { margin: 0 0 16px; font-family: var(--serif); font-size: 19px; color:
   .fu-q { max-width: 95%; }
   .fu-actions button.primary { width: 100%; }
 }
+.sync-status { display: inline-block; margin-top: 4px; }
+.sync-status.ok { color: var(--gold-hi); }
+.sync-status.warn { color: #e8c48a; }
