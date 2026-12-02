@@ -18,6 +18,10 @@
   </div>
 
   <main>
+    <nav class="top-nav">
+      <button type="button" class="nav-btn" id="btn-journal" disabled><span class="ico">☾</span>塔罗日记</button>
+    </nav>
+
     <header class="site-head">
       <svg class="emblem" viewBox="0 0 120 120" aria-hidden="true">
         <defs>
@@ -79,8 +83,40 @@
         <button class="primary" id="btn-read" disabled><span>✦ 开始解读 ✦</span></button>
       </div>
       <div class="reading" id="reading" hidden aria-live="polite"></div>
-      <div class="row center">
+
+      <div class="after" id="after" hidden>
+        <section class="panel fu-panel">
+          <h3 class="after-title"><span class="ico">✧</span>追问</h3>
+          <p class="hint">对这次解读还有疑问？可以接着问，AI 会结合同一组牌回答。觉得哪里看不清，也可以再抽一张补充牌。</p>
+          <div class="fu-list" id="fu-list" aria-live="polite"></div>
+          <textarea id="fu-q" rows="2" maxlength="500" placeholder="例如：第二张牌说的阻碍，具体指的是什么？"></textarea>
+          <div class="fu-actions">
+            <label class="toggle"><input type="checkbox" id="fu-extra"><span class="track"></span>再抽一张补充牌</label>
+            <button class="primary" id="btn-fu"><span>追问</span></button>
+          </div>
+          <p class="hint fu-left" id="fu-left"></p>
+        </section>
+
+        <section class="panel note-panel">
+          <h3 class="after-title"><span class="ico">✎</span>我的笔记</h3>
+          <textarea id="note" rows="4" maxlength="5000" placeholder="写下你此刻的感受、当时的处境，或者之后事情是怎么发展的……"></textarea>
+          <p class="hint" id="note-status">这次占卜已自动存进塔罗日记，笔记也会自动保存。</p>
+        </section>
+      </div>
+
+      <div class="row center wrap">
         <button class="ghost" id="btn-again" hidden>再占一次</button>
+        <button class="ghost" id="btn-to-journal" hidden>查看塔罗日记</button>
+      </div>
+    </section>
+
+    <!-- 4. 塔罗日记 -->
+    <section id="step-journal" hidden>
+      <h2 class="page-title">塔 罗 日 记</h2>
+      <p class="hint center">每次占卜都会自动记在这里，点开可以回看解读、继续追问或补写笔记。<br>日记只保存在这台设备的浏览器里，换设备或清除浏览器数据后不会保留。</p>
+      <div class="journal-list" id="journal-list"></div>
+      <div class="row center">
+        <button class="ghost" id="btn-journal-back">返回占卜</button>
       </div>
     </section>
   </main>

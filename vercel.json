@@ -6,6 +6,9 @@
     },
     "api/tidy.js": {
       "maxDuration": 60
+    },
+    "api/followup.js": {
+      "maxDuration": 300
     }
   }
 }
