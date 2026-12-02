@@ -184,6 +184,7 @@ function pick(entry, btn) {
   btn.classList.remove("preview");
   state.preview = null;
   state.picks.push(entry);
+  new Image().src = entry.card.imageHd; // warm the sharp version before the flip
   btn.classList.add("taken");
   const slot = $("tray").children[state.picks.length - 1];
   slot.classList.add("filled");
@@ -212,7 +213,7 @@ function startReveal() {
         <span class="flip-inner">
           <span class="back"></span>
           <span class="face ${reversed ? "reversed" : ""}">
-            <img src="${card.image}" alt="${card.name}${reversed ? "（逆位）" : ""}">
+            <img src="${card.imageHd}" alt="${card.name}${reversed ? "（逆位）" : ""}">
           </span>
         </span>
       </button>
@@ -252,7 +253,7 @@ function openCardDetail(i) {
   if (!entry) return;
   const { card, reversed } = entry;
   const img = $("cd-img");
-  img.src = card.image;
+  img.src = card.imageHd;
   img.alt = card.name;
   img.classList.toggle("reversed", reversed);
   const rot = $("cd-rotate");

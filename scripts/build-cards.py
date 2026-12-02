@@ -128,9 +128,11 @@ for suit, (szh, sen, element) in SUITS.items():
 assert len(cards) == 78
 for c in cards:
   c["imagery"] = IMAGERY[c["id"]]
+  c["imageHd"] = c["image"].replace("cards/", "cards/hd/", 1)
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 for c in cards:
   assert os.path.exists(os.path.join(root, "public", c["image"])), c["image"]
+  assert os.path.exists(os.path.join(root, "public", c["imageHd"])), c["imageHd"]
 os.makedirs(os.path.join(root, "public", "data"), exist_ok=True)
 with open(os.path.join(root, "public", "data", "cards.json"), "w", encoding="utf-8") as f:
   json.dump(cards, f, ensure_ascii=False, indent=2)
