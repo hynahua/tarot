@@ -2,7 +2,9 @@
 # upright/reversed keywords and short meanings. These are the reference notes
 # the AI reading is given, and the fallback text shown on each card.
 # Run: python3 scripts/build-cards.py
-import json, os
+import json, os, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from card_imagery import IMAGERY
 
 MAJOR = [
   # (slug, 中文名, English, 正位关键词, 正位含义, 逆位关键词, 逆位含义)
@@ -124,9 +126,13 @@ for suit, (szh, sen, element) in SUITS.items():
     })
 
 assert len(cards) == 78
+for c in cards:
+  c["imagery"] = IMAGERY[c["id"]]
+  c["imageHd"] = c["image"].replace("cards/", "cards/hd/", 1)
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 for c in cards:
   assert os.path.exists(os.path.join(root, "public", c["image"])), c["image"]
+  assert os.path.exists(os.path.join(root, "public", c["imageHd"])), c["imageHd"]
 os.makedirs(os.path.join(root, "public", "data"), exist_ok=True)
 with open(os.path.join(root, "public", "data", "cards.json"), "w", encoding="utf-8") as f:
   json.dump(cards, f, ensure_ascii=False, indent=2)

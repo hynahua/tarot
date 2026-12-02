@@ -13,6 +13,41 @@ const SPREADS = {
     positions: ["现状", "阻碍", "根基", "过去", "目标与可能", "近期未来", "自我", "外在环境", "希望与恐惧", "最终结果"],
   },
 };
+// Per-topic guidance for the question box: what to mention, a placeholder,
+// and example questions the user can tap to fill in.
+const TOPIC_GUIDE = {
+  general: {
+    tip: "说说你最近关心的事，或者想看哪一段时间的整体状态。",
+    ph: "例如：接下来一个月，我整体的状态会怎样？需要特别留意什么？",
+    ex: ["接下来一个月，我需要特别留意什么？", "我最近总觉得卡住了，问题出在哪里？", "今年剩下的时间，我最该把精力放在哪里？"],
+  },
+  love: {
+    tip: "说说你现在的感情状态（单身、暧昧、恋爱中、刚分开）和你最在意的点。",
+    ph: "例如：我们在一起两年，最近常常吵架，这段关系接下来会怎么发展？",
+    ex: ["我现在单身，接下来半年有机会遇到合适的人吗？", "我和对方暧昧了一段时间，对方是怎么想的？", "分开三个月了，我还该不该挽回这段感情？"],
+  },
+  career: {
+    tip: "说说你的处境（在职、求职、读书、备考）和想看的时间范围，越具体越好。",
+    ph: "例如：接下来三个月，我的工作会有什么变化？我该不该考虑换工作？",
+    ex: ["接下来三个月，我的工作会有什么变化？", "我在纠结要不要跳槽，留下和离开各会怎样？", "这次考试或申请，我需要在哪方面多下功夫？"],
+  },
+  money: {
+    tip: "说说你关心的是收入、开销、存钱，还是某个具体的财务决定。",
+    ph: "例如：接下来半年我的收入会有起色吗？我该怎么调整花钱和存钱的习惯？",
+    ex: ["接下来半年，我的财务状况会怎么变化？", "我最近花钱有点失控，问题出在哪里？", "我在考虑做副业增加收入，这个方向适合我吗？"],
+  },
+  people: {
+    tip: "说说是和谁的关系（同事、朋友、家人），以及具体是什么让你困扰。",
+    ph: "例如：最近和一位同事关系很紧张，我该怎么和对方相处？",
+    ex: ["我和一位老朋友最近疏远了，这段友谊还能修复吗？", "和领导相处让我很累，我该怎么调整？", "和家人在一件事上意见不合，我该怎么沟通？"],
+  },
+  health: {
+    tip: "说说你最近的身心状态，比如压力、睡眠、情绪或想养成的习惯。塔罗不能代替医生的意见。",
+    ph: "例如：最近压力很大、总是睡不好，我该怎么调整自己的状态？",
+    ex: ["最近压力很大，我该怎么照顾好自己的情绪？", "我想养成规律运动的习惯，是什么在阻碍我？", "这段时间总觉得很疲惫，我需要关注哪些方面？"],
+  },
+};
+
 const ROMAN = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"];
 
 const $ = (id) => document.getElementById(id);
@@ -72,8 +107,37 @@ function renderOptions() {
     const mini = `<span class="mini${n > 3 ? " celtic" : ""}">${"<i></i>".repeat(n > 3 ? 8 : n)}</span>`;
     return `<button type="button" class="spread-opt" role="radio" data-key="${k}" aria-checked="${k === state.spread}">${mini}<b>${s.name}</b><small>${n} 张 · ${s.desc}</small></button>`;
   }).join("");
-  radioGroup($("topics"), (k) => (state.topic = k));
+  radioGroup($("topics"), (k) => { state.topic = k; renderGuide(); });
+  $("examples").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-ex]");
+    if (!b) return;
+    const q = $("question");
+    q.value = b.dataset.ex;
+    q.focus();
+    q.setSelectionRange(q.value.length, q.value.length);
+    updateExamples();
+  });
+  $("question").addEventListener("input", updateExamples);
+  renderGuide();
   radioGroup($("spreads"), (k) => (state.spread = k));
+}
+
+// Topic-specific tip, placeholder and tappable example questions.
+function renderGuide() {
+  const g = TOPIC_GUIDE[state.topic];
+  $("q-guide").textContent = g.tip;
+  $("question").placeholder = `${g.ph}\n也可以留空，做这个主题的整体解读`;
+  $("examples").innerHTML = `<span class="ex-label">试试这样问：</span>` +
+    g.ex.map((q) => `<button type="button" class="ex" data-ex="${escapeHtml(q)}">${escapeHtml(q)}</button>`).join("");
+  updateExamples();
+}
+
+// Examples only help when the box is empty or holds an example; hide them
+// once the user writes their own question so a tap can't wipe it out.
+function updateExamples() {
+  const v = $("question").value.trim();
+  const own = v && !Object.values(TOPIC_GUIDE).some((g) => g.ex.includes(v));
+  $("examples").hidden = Boolean(own);
 }
 
 function showStep(id) {
@@ -114,6 +178,7 @@ function layoutDeck() {
 
 function startDraw() {
   state.question = $("question").value.trim();
+  state.tidy = tidyQuestion(state.question);
   state.picks = [];
   state.deck = shuffled(CARDS).map((card) => ({ card, reversed: randInt(2) === 1 }));
   const need = SPREADS[state.spread].positions.length;
@@ -183,6 +248,7 @@ function pick(entry, btn) {
   btn.classList.remove("preview");
   state.preview = null;
   state.picks.push(entry);
+  new Image().src = entry.card.imageHd; // warm the sharp version before the flip
   btn.classList.add("taken");
   const slot = $("tray").children[state.picks.length - 1];
   slot.classList.add("filled");
@@ -195,7 +261,7 @@ function pick(entry, btn) {
 function startReveal() {
   const spread = SPREADS[state.spread];
   $("summary").innerHTML =
-    `<p class="q">${escapeHtml(state.question || "请为我做一次整体解读")}</p>` +
+    `<p class="q" id="q-text">${escapeHtml(state.question || "请为我做一次整体解读")}</p>` +
     `<div class="meta"><span class="pill">${TOPICS[state.topic][0]}</span><span class="pill">${spread.name}</span></div>`;
 
   const el = $("spread");
@@ -211,14 +277,14 @@ function startReveal() {
         <span class="flip-inner">
           <span class="back"></span>
           <span class="face ${reversed ? "reversed" : ""}">
-            <img src="${card.image}" alt="${card.name}${reversed ? "（逆位）" : ""}">
+            <img src="${card.imageHd}" alt="${card.name}${reversed ? "（逆位）" : ""}">
           </span>
         </span>
       </button>
       <div class="name"></div>`;
     const flipBtn = slot.querySelector(".flip");
     flipBtn.onclick = () => {
-      if (flipBtn.classList.contains("open")) return;
+      if (flipBtn.classList.contains("open")) return openCardDetail(i);
       flipBtn.classList.add("open");
       slot.classList.add("open");
       entry.open = true;
@@ -239,8 +305,71 @@ function startReveal() {
   $("flip-hint").hidden = false;
   $("reading").hidden = true;
   $("reading").innerHTML = "";
+  $("reading")._secs = null;
   $("btn-again").hidden = true;
   showStep("step-reveal");
+  showTidiedQuestion();
+}
+
+// ---------- card detail modal ----------
+function openCardDetail(i) {
+  const entry = state.picks[i];
+  if (!entry) return;
+  const { card, reversed } = entry;
+  const img = $("cd-img");
+  img.src = card.imageHd;
+  img.alt = card.name;
+  img.classList.toggle("reversed", reversed);
+  const rot = $("cd-rotate");
+  rot.hidden = !reversed;
+  rot.textContent = "↻ 转正查看";
+  rot.onclick = () => {
+    const flipped = img.classList.toggle("reversed");
+    rot.textContent = flipped ? "↻ 转正查看" : "↺ 恢复逆位";
+  };
+  $("cd-pos").textContent = `${ROMAN[i]} · ${SPREADS[state.spread].positions[i]} · ${reversed ? "逆位" : "正位"}`;
+  $("cd-name").textContent = card.name;
+  $("cd-en").textContent = card.nameEn;
+  $("cd-imagery").textContent = card.imagery;
+  for (const [id, side, drawn] of [["cd-up", card.upright, !reversed], ["cd-rev", card.reversed, reversed]]) {
+    const box = $(id);
+    box.classList.toggle("drawn", drawn);
+    box.querySelector(".kw").textContent = side.keywords;
+    box.querySelector(".mn").textContent = side.meaning;
+  }
+  const dlg = $("card-dialog");
+  dlg.showModal();
+  dlg.querySelector(".cd-text").scrollTop = 0;
+  dlg.scrollTop = 0;
+}
+
+// ---------- tidy the (often voice-typed) question ----------
+// Runs while the user is drawing; the banner swaps to the tidied text when ready.
+async function tidyQuestion(question) {
+  if (question.length < 8) return null;
+  try {
+    const res = await fetch("/api/tidy", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-app-password": store.get("tarot-pw") ?? "" },
+      body: JSON.stringify({ question }),
+    });
+    if (!res.ok) return null;
+    return (await res.json()).question || null;
+  } catch {
+    return null;
+  }
+}
+
+async function showTidiedQuestion() {
+  const tidied = await state.tidy;
+  const el = $("q-text");
+  if (!tidied || !el || tidied === state.question) return;
+  el.classList.add("fade");
+  setTimeout(() => {
+    el.textContent = tidied;
+    el.title = `原话：${state.question}`;
+    el.classList.remove("fade");
+  }, 250);
 }
 
 // ---------- reading ----------
@@ -249,6 +378,7 @@ async function requestReading() {
   btn.disabled = true;
   const out = $("reading");
   out.hidden = false;
+  out._secs = null;
   out.innerHTML = '<div class="loading-orb">正在聆听牌的低语……</div>';
   out.scrollIntoView({ behavior: "smooth", block: "start" });
 
@@ -302,6 +432,7 @@ async function requestReading() {
 
 function showError(msg) {
   const out = $("reading");
+  out._secs = null;
   out.innerHTML = `<div class="sec error-box">${escapeHtml(msg)}</div>`;
   $("btn-read").disabled = false;
 }
@@ -359,44 +490,75 @@ function findCard(heading, index) {
   return byName ?? state.picks[index];
 }
 
-function renderReading(out, text, streaming) {
-  const spread = SPREADS[state.spread];
+// Renders incrementally: each section's element is created once and only its
+// body is updated as text streams in, so nothing re-animates or flickers.
+function parseSections(text, streaming) {
+  const lines = text.split("\n");
+  // while streaming, a half-received heading line would change on every chunk; wait for it
+  if (streaming && /^#/.test(lines[lines.length - 1])) lines.pop();
   const sections = [];
   let cur = { heading: null, lines: [] };
-  for (const line of text.split("\n")) {
+  for (const line of lines) {
     const m = line.match(/^#{1,6}\s+(.*)/);
     if (m) { if (cur.heading || cur.lines.some((l) => l.trim())) sections.push(cur); cur = { heading: m[1].trim(), lines: [] }; }
     else cur.lines.push(line);
   }
-  sections.push(cur);
+  if (cur.heading || cur.lines.some((l) => l.trim())) sections.push(cur);
+  return sections;
+}
 
+function sectionShell(sec, cardIdx) {
+  const el = document.createElement("section");
+  const h = sec.heading;
+  if (!h) {
+    el.className = "sec";
+  } else if (/整体|总结/.test(h)) {
+    el.className = "sec sec-summary";
+    el.innerHTML = '<div class="sec-head"><span class="badge">✦ SUMMARY ✦</span><h3>整体解读</h3></div>';
+  } else if (/建议/.test(h)) {
+    el.className = "sec sec-advice";
+    el.innerHTML = '<div class="sec-head"><span class="badge">GUIDANCE</span><h3>给你的建议</h3></div>';
+  } else {
+    const entry = findCard(h, cardIdx);
+    const i = entry ? state.picks.indexOf(entry) : cardIdx;
+    const pos = SPREADS[state.spread].positions[i] ?? "";
+    const title = entry
+      ? `${escapeHtml(entry.card.name)}<span class="tag ${entry.reversed ? "rev" : "up"}">${entry.reversed ? "逆位" : "正位"}</span>`
+      : inline(h);
+    const thumb = entry
+      ? `<button type="button" class="thumb${entry.reversed ? " reversed" : ""}" data-pick="${i}" aria-label="放大查看${escapeHtml(entry.card.name)}"><img src="${entry.card.image}" alt=""><span class="zoom">⌕</span></button>`
+      : "";
+    el.className = "sec sec-card";
+    el.innerHTML = `${thumb}<div class="sec-head"><span class="badge">CARD ${ROMAN[i] ?? i + 1} · ${escapeHtml(pos)}</span><h3>${title}</h3></div>`;
+  }
+  const body = document.createElement("div");
+  body.className = "sec-body";
+  el.appendChild(body);
+  return { heading: h, el, body, html: "" };
+}
+
+function renderReading(out, text, streaming) {
+  if (!out._secs) {
+    out._secs = [];
+    out.innerHTML = '<h2 class="reading-title">牌 的 启 示</h2><div class="loading-orb">正在聆听牌的低语……</div>';
+  }
+  const secs = out._secs;
+  const parsed = parseSections(text, streaming);
   let cardIdx = 0;
-  const html = ['<h2 class="reading-title">牌 的 启 示</h2>'];
-  sections.forEach((sec, si) => {
-    const body = blocksToHtml(sec.lines);
-    const last = si === sections.length - 1;
-    const typing = streaming && last ? " typing" : "";
-    if (!sec.heading) { if (body) html.push(`<section class="sec">${body}</section>`); return; }
-    const h = sec.heading;
-    if (/整体|总结/.test(h)) {
-      html.push(`<section class="sec sec-summary"><div class="sec-head"><span class="badge">✦ SUMMARY ✦</span><h3>整体解读</h3></div><div class="sec-body${typing}">${body}</div></section>`);
-    } else if (/建议/.test(h)) {
-      html.push(`<section class="sec sec-advice"><div class="sec-head"><span class="badge">GUIDANCE</span><h3>给你的建议</h3></div><div class="sec-body${typing}">${body}</div></section>`);
-    } else {
-      const entry = findCard(h, cardIdx);
-      const i = entry ? state.picks.indexOf(entry) : cardIdx;
-      cardIdx++;
-      const pos = spread.positions[i] ?? "";
-      const title = entry
-        ? `${escapeHtml(entry.card.name)}<span class="tag ${entry.reversed ? "rev" : "up"}">${entry.reversed ? "逆位" : "正位"}</span>`
-        : inline(h);
-      const thumb = entry
-        ? `<div class="thumb${entry.reversed ? " reversed" : ""}"><img src="${entry.card.image}" alt=""></div>`
-        : "";
-      html.push(`<section class="sec sec-card">${thumb}<div class="sec-head"><span class="badge">CARD ${ROMAN[i] ?? i + 1} · ${escapeHtml(pos)}</span><h3>${title}</h3></div><div class="sec-body${typing}">${body}</div></section>`);
+  parsed.forEach((sec, i) => {
+    const isCard = sec.heading && !/整体|总结|建议/.test(sec.heading);
+    if (!secs[i] || secs[i].heading !== sec.heading) {
+      secs[i]?.el.remove();
+      secs[i] = sectionShell(sec, cardIdx);
+      out.querySelector(".loading-orb")?.remove();
+      out.appendChild(secs[i].el);
     }
+    if (isCard) cardIdx++;
+    const html = blocksToHtml(sec.lines);
+    if (html !== secs[i].html) { secs[i].body.innerHTML = html; secs[i].html = html; }
+    secs[i].body.classList.toggle("typing", streaming && i === parsed.length - 1);
   });
-  out.innerHTML = html.join("");
+  if (!streaming) out.querySelector(".loading-orb")?.remove();
 }
 
 // ---------- init ----------
@@ -406,6 +568,13 @@ async function init() {
   $("btn-shuffle").onclick = startDraw;
   $("btn-back").onclick = () => showStep("step-ask");
   $("btn-read").onclick = requestReading;
+  $("reading").addEventListener("click", (e) => {
+    const t = e.target.closest("[data-pick]");
+    if (t) openCardDetail(Number(t.dataset.pick));
+  });
+  const cd = $("card-dialog");
+  $("cd-close").onclick = () => cd.close();
+  cd.addEventListener("click", (e) => { if (e.target === cd) cd.close(); });
   $("btn-again").onclick = () => { $("question").value = ""; showStep("step-ask"); };
   window.addEventListener("resize", () => { if (!$("step-draw").hidden) layoutDeck(); });
 
