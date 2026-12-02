@@ -219,7 +219,7 @@ function startReveal() {
       <div class="name"></div>`;
     const flipBtn = slot.querySelector(".flip");
     flipBtn.onclick = () => {
-      if (flipBtn.classList.contains("open")) return;
+      if (flipBtn.classList.contains("open")) return openCardDetail(i);
       flipBtn.classList.add("open");
       slot.classList.add("open");
       entry.open = true;
@@ -244,6 +244,38 @@ function startReveal() {
   $("btn-again").hidden = true;
   showStep("step-reveal");
   showTidiedQuestion();
+}
+
+// ---------- card detail modal ----------
+function openCardDetail(i) {
+  const entry = state.picks[i];
+  if (!entry) return;
+  const { card, reversed } = entry;
+  const img = $("cd-img");
+  img.src = card.image;
+  img.alt = card.name;
+  img.classList.toggle("reversed", reversed);
+  const rot = $("cd-rotate");
+  rot.hidden = !reversed;
+  rot.textContent = "↻ 转正查看";
+  rot.onclick = () => {
+    const flipped = img.classList.toggle("reversed");
+    rot.textContent = flipped ? "↻ 转正查看" : "↺ 恢复逆位";
+  };
+  $("cd-pos").textContent = `${ROMAN[i]} · ${SPREADS[state.spread].positions[i]} · ${reversed ? "逆位" : "正位"}`;
+  $("cd-name").textContent = card.name;
+  $("cd-en").textContent = card.nameEn;
+  $("cd-imagery").textContent = card.imagery;
+  for (const [id, side, drawn] of [["cd-up", card.upright, !reversed], ["cd-rev", card.reversed, reversed]]) {
+    const box = $(id);
+    box.classList.toggle("drawn", drawn);
+    box.querySelector(".kw").textContent = side.keywords;
+    box.querySelector(".mn").textContent = side.meaning;
+  }
+  const dlg = $("card-dialog");
+  dlg.showModal();
+  dlg.querySelector(".cd-text").scrollTop = 0;
+  dlg.scrollTop = 0;
 }
 
 // ---------- tidy the (often voice-typed) question ----------
@@ -429,7 +461,7 @@ function sectionShell(sec, cardIdx) {
       ? `${escapeHtml(entry.card.name)}<span class="tag ${entry.reversed ? "rev" : "up"}">${entry.reversed ? "逆位" : "正位"}</span>`
       : inline(h);
     const thumb = entry
-      ? `<div class="thumb${entry.reversed ? " reversed" : ""}"><img src="${entry.card.image}" alt=""></div>`
+      ? `<button type="button" class="thumb${entry.reversed ? " reversed" : ""}" data-pick="${i}" aria-label="放大查看${escapeHtml(entry.card.name)}"><img src="${entry.card.image}" alt=""><span class="zoom">⌕</span></button>`
       : "";
     el.className = "sec sec-card";
     el.innerHTML = `${thumb}<div class="sec-head"><span class="badge">CARD ${ROMAN[i] ?? i + 1} · ${escapeHtml(pos)}</span><h3>${title}</h3></div>`;
@@ -471,6 +503,13 @@ async function init() {
   $("btn-shuffle").onclick = startDraw;
   $("btn-back").onclick = () => showStep("step-ask");
   $("btn-read").onclick = requestReading;
+  $("reading").addEventListener("click", (e) => {
+    const t = e.target.closest("[data-pick]");
+    if (t) openCardDetail(Number(t.dataset.pick));
+  });
+  const cd = $("card-dialog");
+  $("cd-close").onclick = () => cd.close();
+  cd.addEventListener("click", (e) => { if (e.target === cd) cd.close(); });
   $("btn-again").onclick = () => { $("question").value = ""; showStep("step-ask"); };
   window.addEventListener("resize", () => { if (!$("step-draw").hidden) layoutDeck(); });
 

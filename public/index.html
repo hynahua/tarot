@@ -83,6 +83,27 @@
     </section>
   </main>
 
+  <dialog id="card-dialog" class="card-dialog" aria-labelledby="cd-name">
+    <button type="button" class="cd-close" id="cd-close" aria-label="关闭">✕</button>
+    <div class="cd-grid">
+      <div class="cd-figure">
+        <img id="cd-img" alt="">
+        <button type="button" class="cd-rotate" id="cd-rotate" hidden>↻ 转正查看</button>
+      </div>
+      <div class="cd-text">
+        <p class="cd-pos" id="cd-pos"></p>
+        <h2 id="cd-name"></h2>
+        <p class="cd-en" id="cd-en"></p>
+        <h4>牌面画面</h4>
+        <p id="cd-imagery"></p>
+        <div class="cd-meanings">
+          <div class="cd-m" id="cd-up"><h4>正位</h4><p class="kw"></p><p class="mn"></p></div>
+          <div class="cd-m" id="cd-rev"><h4>逆位</h4><p class="kw"></p><p class="mn"></p></div>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
   <dialog id="pw-dialog">
     <form method="dialog" id="pw-form">
       <h2>请输入访问密码</h2>
