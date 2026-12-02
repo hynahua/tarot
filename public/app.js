@@ -114,6 +114,7 @@ function layoutDeck() {
 
 function startDraw() {
   state.question = $("question").value.trim();
+  state.tidy = tidyQuestion(state.question);
   state.picks = [];
   state.deck = shuffled(CARDS).map((card) => ({ card, reversed: randInt(2) === 1 }));
   const need = SPREADS[state.spread].positions.length;
@@ -195,7 +196,7 @@ function pick(entry, btn) {
 function startReveal() {
   const spread = SPREADS[state.spread];
   $("summary").innerHTML =
-    `<p class="q">${escapeHtml(state.question || "请为我做一次整体解读")}</p>` +
+    `<p class="q" id="q-text">${escapeHtml(state.question || "请为我做一次整体解读")}</p>` +
     `<div class="meta"><span class="pill">${TOPICS[state.topic][0]}</span><span class="pill">${spread.name}</span></div>`;
 
   const el = $("spread");
@@ -239,8 +240,39 @@ function startReveal() {
   $("flip-hint").hidden = false;
   $("reading").hidden = true;
   $("reading").innerHTML = "";
+  $("reading")._secs = null;
   $("btn-again").hidden = true;
   showStep("step-reveal");
+  showTidiedQuestion();
+}
+
+// ---------- tidy the (often voice-typed) question ----------
+// Runs while the user is drawing; the banner swaps to the tidied text when ready.
+async function tidyQuestion(question) {
+  if (question.length < 8) return null;
+  try {
+    const res = await fetch("/api/tidy", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-app-password": store.get("tarot-pw") ?? "" },
+      body: JSON.stringify({ question }),
+    });
+    if (!res.ok) return null;
+    return (await res.json()).question || null;
+  } catch {
+    return null;
+  }
+}
+
+async function showTidiedQuestion() {
+  const tidied = await state.tidy;
+  const el = $("q-text");
+  if (!tidied || !el || tidied === state.question) return;
+  el.classList.add("fade");
+  setTimeout(() => {
+    el.textContent = tidied;
+    el.title = `原话：${state.question}`;
+    el.classList.remove("fade");
+  }, 250);
 }
 
 // ---------- reading ----------
@@ -249,6 +281,7 @@ async function requestReading() {
   btn.disabled = true;
   const out = $("reading");
   out.hidden = false;
+  out._secs = null;
   out.innerHTML = '<div class="loading-orb">正在聆听牌的低语……</div>';
   out.scrollIntoView({ behavior: "smooth", block: "start" });
 
@@ -302,6 +335,7 @@ async function requestReading() {
 
 function showError(msg) {
   const out = $("reading");
+  out._secs = null;
   out.innerHTML = `<div class="sec error-box">${escapeHtml(msg)}</div>`;
   $("btn-read").disabled = false;
 }
@@ -359,44 +393,75 @@ function findCard(heading, index) {
   return byName ?? state.picks[index];
 }
 
-function renderReading(out, text, streaming) {
-  const spread = SPREADS[state.spread];
+// Renders incrementally: each section's element is created once and only its
+// body is updated as text streams in, so nothing re-animates or flickers.
+function parseSections(text, streaming) {
+  const lines = text.split("\n");
+  // while streaming, a half-received heading line would change on every chunk; wait for it
+  if (streaming && /^#/.test(lines[lines.length - 1])) lines.pop();
   const sections = [];
   let cur = { heading: null, lines: [] };
-  for (const line of text.split("\n")) {
+  for (const line of lines) {
     const m = line.match(/^#{1,6}\s+(.*)/);
     if (m) { if (cur.heading || cur.lines.some((l) => l.trim())) sections.push(cur); cur = { heading: m[1].trim(), lines: [] }; }
     else cur.lines.push(line);
   }
-  sections.push(cur);
+  if (cur.heading || cur.lines.some((l) => l.trim())) sections.push(cur);
+  return sections;
+}
 
+function sectionShell(sec, cardIdx) {
+  const el = document.createElement("section");
+  const h = sec.heading;
+  if (!h) {
+    el.className = "sec";
+  } else if (/整体|总结/.test(h)) {
+    el.className = "sec sec-summary";
+    el.innerHTML = '<div class="sec-head"><span class="badge">✦ SUMMARY ✦</span><h3>整体解读</h3></div>';
+  } else if (/建议/.test(h)) {
+    el.className = "sec sec-advice";
+    el.innerHTML = '<div class="sec-head"><span class="badge">GUIDANCE</span><h3>给你的建议</h3></div>';
+  } else {
+    const entry = findCard(h, cardIdx);
+    const i = entry ? state.picks.indexOf(entry) : cardIdx;
+    const pos = SPREADS[state.spread].positions[i] ?? "";
+    const title = entry
+      ? `${escapeHtml(entry.card.name)}<span class="tag ${entry.reversed ? "rev" : "up"}">${entry.reversed ? "逆位" : "正位"}</span>`
+      : inline(h);
+    const thumb = entry
+      ? `<div class="thumb${entry.reversed ? " reversed" : ""}"><img src="${entry.card.image}" alt=""></div>`
+      : "";
+    el.className = "sec sec-card";
+    el.innerHTML = `${thumb}<div class="sec-head"><span class="badge">CARD ${ROMAN[i] ?? i + 1} · ${escapeHtml(pos)}</span><h3>${title}</h3></div>`;
+  }
+  const body = document.createElement("div");
+  body.className = "sec-body";
+  el.appendChild(body);
+  return { heading: h, el, body, html: "" };
+}
+
+function renderReading(out, text, streaming) {
+  if (!out._secs) {
+    out._secs = [];
+    out.innerHTML = '<h2 class="reading-title">牌 的 启 示</h2><div class="loading-orb">正在聆听牌的低语……</div>';
+  }
+  const secs = out._secs;
+  const parsed = parseSections(text, streaming);
   let cardIdx = 0;
-  const html = ['<h2 class="reading-title">牌 的 启 示</h2>'];
-  sections.forEach((sec, si) => {
-    const body = blocksToHtml(sec.lines);
-    const last = si === sections.length - 1;
-    const typing = streaming && last ? " typing" : "";
-    if (!sec.heading) { if (body) html.push(`<section class="sec">${body}</section>`); return; }
-    const h = sec.heading;
-    if (/整体|总结/.test(h)) {
-      html.push(`<section class="sec sec-summary"><div class="sec-head"><span class="badge">✦ SUMMARY ✦</span><h3>整体解读</h3></div><div class="sec-body${typing}">${body}</div></section>`);
-    } else if (/建议/.test(h)) {
-      html.push(`<section class="sec sec-advice"><div class="sec-head"><span class="badge">GUIDANCE</span><h3>给你的建议</h3></div><div class="sec-body${typing}">${body}</div></section>`);
-    } else {
-      const entry = findCard(h, cardIdx);
-      const i = entry ? state.picks.indexOf(entry) : cardIdx;
-      cardIdx++;
-      const pos = spread.positions[i] ?? "";
-      const title = entry
-        ? `${escapeHtml(entry.card.name)}<span class="tag ${entry.reversed ? "rev" : "up"}">${entry.reversed ? "逆位" : "正位"}</span>`
-        : inline(h);
-      const thumb = entry
-        ? `<div class="thumb${entry.reversed ? " reversed" : ""}"><img src="${entry.card.image}" alt=""></div>`
-        : "";
-      html.push(`<section class="sec sec-card">${thumb}<div class="sec-head"><span class="badge">CARD ${ROMAN[i] ?? i + 1} · ${escapeHtml(pos)}</span><h3>${title}</h3></div><div class="sec-body${typing}">${body}</div></section>`);
+  parsed.forEach((sec, i) => {
+    const isCard = sec.heading && !/整体|总结|建议/.test(sec.heading);
+    if (!secs[i] || secs[i].heading !== sec.heading) {
+      secs[i]?.el.remove();
+      secs[i] = sectionShell(sec, cardIdx);
+      out.querySelector(".loading-orb")?.remove();
+      out.appendChild(secs[i].el);
     }
+    if (isCard) cardIdx++;
+    const html = blocksToHtml(sec.lines);
+    if (html !== secs[i].html) { secs[i].body.innerHTML = html; secs[i].html = html; }
+    secs[i].body.classList.toggle("typing", streaming && i === parsed.length - 1);
   });
-  out.innerHTML = html.join("");
+  if (!streaming) out.querySelector(".loading-orb")?.remove();
 }
 
 // ---------- init ----------

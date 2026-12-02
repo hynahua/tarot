@@ -260,6 +260,8 @@ button.wide { width: 100%; }
   margin: 0; font-family: var(--serif); font-size: clamp(18px, 4.5vw, 22px); font-weight: 600; color: var(--ink);
   line-height: 1.6;
 }
+.question-banner .q { transition: opacity .25s ease; }
+.question-banner .q.fade { opacity: 0; }
 .question-banner .q::before, .question-banner .q::after { content: "“"; color: var(--gold); font-size: 1.3em; margin-right: 4px; }
 .question-banner .q::after { content: "”"; margin: 0 0 0 4px; }
 .question-banner .meta { margin: 8px 0 0; display: inline-flex; gap: 8px; flex-wrap: wrap; justify-content: center; }

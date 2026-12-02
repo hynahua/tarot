@@ -2,8 +2,10 @@
   "outputDirectory": "public",
   "functions": {
     "api/reading.js": {
-      
       "maxDuration": 300
+    },
+    "api/tidy.js": {
+      "maxDuration": 60
     }
   }
 }
