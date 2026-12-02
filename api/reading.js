@@ -1,7 +1,7 @@
 // Vercel serverless function: POST /api/reading
 // Body: { question, topic, spread, cards: [{ id, reversed }] }
 // Header: x-app-password must match the APP_PASSWORD environment variable.
-import { buildPrompt, checkPassword, errorMessage, streamReading } from "../lib/reading.js";
+import { buildPrompt, checkConfig, checkPassword, errorMessage, streamReading } from "../lib/reading.js";
 
 export default async function handler(req, res) {
   if (req.method !== "POST") {
@@ -17,6 +17,13 @@ export default async function handler(req, res) {
     prompt = buildPrompt(typeof req.body === "string" ? JSON.parse(req.body) : req.body);
   } catch (err) {
     res.status(400).json({ error: err.message });
+    return;
+  }
+
+  try {
+    checkConfig();
+  } catch (err) {
+    res.status(500).json({ error: errorMessage(err) });
     return;
   }
 
