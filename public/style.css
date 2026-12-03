@@ -640,7 +640,7 @@ dialog h2 { margin: 0 0 16px; font-family: var(--serif); font-size: 19px; color:
 .j-del.armed { color: #2a0b0b; background: #ffb3b3; border-color: transparent; }
 
 @media (max-width: 600px) {
-  .top-nav { margin: -16px 0 -10px; }
+  .top-nav { margin: -16px 0 6px; }
   .fu-q { max-width: 95%; }
   .fu-actions button.primary { width: 100%; }
 }
@@ -658,3 +658,15 @@ dialog h2 { margin: 0 0 16px; font-family: var(--serif); font-size: 19px; color:
 .ask-note { margin-top: 12px; color: var(--gold-hi); }
 .ask-note[hidden] { display: none; }
 .j-empty .link-btn { margin-top: 8px; font-size: 15px; }
+
+/* ---------------- entry gate ---------------- */
+.gate { text-align: center; max-width: 520px; margin-left: auto; margin-right: auto; }
+.gate-title { margin: 6px 0 8px; font-family: var(--serif); font-size: 22px; letter-spacing: .2em; color: var(--gold-hi); }
+.gate-sub { margin: 0 0 6px; color: #ddd6f0; line-height: 1.8; font-size: 15px; }
+.gate button.ghost.wide { margin-top: 14px; }
+.gate-note { margin-top: 14px; font-size: 13px; }
+.gate-error { margin-top: 10px; color: #ffb3b3; }
+.gate-error[hidden] { display: none; }
+.guest-cta { margin-top: 26px; text-align: center; }
+.guest-cta p { margin: 0; color: #ddd6f0; line-height: 1.8; }
+.guest-cta button.primary { margin-top: 16px; }
