@@ -7,8 +7,9 @@ import { fileURLToPath } from "node:url";
 import handler from "../api/reading.js";
 import tidyHandler from "../api/tidy.js";
 import followupHandler from "../api/followup.js";
+import journalHandler from "../api/journal.js";
 
-const ROUTES = { "/api/reading": handler, "/api/tidy": tidyHandler, "/api/followup": followupHandler };
+const ROUTES = { "/api/reading": handler, "/api/tidy": tidyHandler, "/api/followup": followupHandler, "/api/journal": journalHandler };
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "public");
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".webp": "image/webp", ".svg": "image/svg+xml" };

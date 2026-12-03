@@ -474,7 +474,9 @@ function showError(msg) {
   $("btn-read").disabled = false;
 }
 
-// ---------- journal (saved in this browser) ----------
+// ---------- journal ----------
+// Saved in this browser right away (also an offline cache), and synced to the
+// server's /api/journal when cloud storage is set up, so every device sees it.
 const JOURNAL_KEY = "tarot-journal";
 const MAX_ENTRIES = 300;
 const MAX_FOLLOWUPS = 10; // keep in sync with lib/reading.js
@@ -485,12 +487,93 @@ function loadJournal() {
 function saveJournal(list) {
   try { localStorage.setItem(JOURNAL_KEY, JSON.stringify(list)); return true; } catch { return false; }
 }
-// Writes state.entry back into the journal (newest first). Returns false if storage failed.
+const sync = { remote: null, chain: Promise.resolve() }; // remote: null unknown, true cloud, false local only
+
+// Calls /api/journal. Asks for the password on 401 only when `interactive`.
+async function journalFetch(method, payload, interactive = false) {
+  for (;;) {
+    let res;
+    try {
+      res = await fetch("/api/journal", {
+        method,
+        headers: { "Content-Type": "application/json", "x-app-password": store.get("tarot-pw") ?? "" },
+        body: payload ? JSON.stringify(payload) : undefined,
+      });
+    } catch {
+      return { error: "网络连接失败" };
+    }
+    if (res.status === 401) {
+      if (interactive && await askPassword(store.get("tarot-pw") != null)) continue;
+      return { error: "需要密码", auth: true };
+    }
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) return { error: data.error ?? `服务器返回 ${res.status}` };
+    return data;
+  }
+}
+
+function setSyncStatus(text, cls = "") {
+  const el = $("sync-status");
+  el.textContent = text;
+  el.className = `sync-status ${cls}`;
+}
+
+// Pulls the cloud journal into the local cache. The first time, and for any
+// entry that failed to upload earlier, local entries are pushed up first.
+async function syncJournal(interactive = false) {
+  const r = await journalFetch("GET", null, interactive);
+  if (r.error) {
+    setSyncStatus(r.auth ? "输入密码后才能同步云端日记。现在显示的是这台设备上的记录。" : `暂时连不上云端（${r.error}），现在显示的是这台设备上的记录。`, "warn");
+    return false;
+  }
+  if (!r.configured) {
+    sync.remote = false;
+    setSyncStatus("云端存储还没开通，日记暂时只保存在这台设备的浏览器里。", "warn");
+    return true;
+  }
+  sync.remote = true;
+  const remote = new Map(r.entries.map((e) => [e.id, e]));
+  const migrated = store.get("tarot-journal-migrated") === "1";
+  const local = loadJournal();
+  const upload = local.filter((e) => e._pending || (!migrated && !remote.has(e.id)))
+    .map(({ _pending, ...e }) => e);
+  for (let i = 0; i < upload.length; i += 50) {
+    const put = await journalFetch("PUT", { entries: upload.slice(i, i + 50) });
+    if (put.error) {
+      setSyncStatus(`上传本地日记时出错（${put.error}），稍后会再试。`, "warn");
+      return false;
+    }
+  }
+  for (const e of upload) remote.set(e.id, e);
+  store.set("tarot-journal-migrated", "1");
+  saveJournal([...remote.values()].sort((a, b) => b.ts - a.ts));
+  setSyncStatus("✓ 已同步到云端，手机和电脑都能看到同一份日记。", "ok");
+  return true;
+}
+
+// Writes state.entry to the local cache, then uploads it (uploads run one at a
+// time so an older save can never land after a newer one). Returns false if
+// the browser's storage is full.
 function persistEntry() {
   const e = state.entry;
   if (!e) return false;
-  const list = loadJournal().filter((x) => x.id !== e.id);
-  list.unshift(e);
+  e.updated = Date.now();
+  const ok = cacheEntry({ ...e, _pending: true });
+  if (sync.remote !== false) {
+    const snapshot = JSON.parse(JSON.stringify(e));
+    sync.chain = sync.chain.then(async () => {
+      const put = await journalFetch("PUT", { entries: [snapshot] });
+      if (put.error) return;
+      const cur = loadJournal().find((x) => x.id === snapshot.id);
+      if (cur && cur.updated === snapshot.updated) cacheEntry(snapshot);
+    });
+  }
+  return ok;
+}
+
+function cacheEntry(entry) {
+  const list = loadJournal().filter((x) => x.id !== entry.id);
+  list.push(entry);
   list.sort((a, b) => b.ts - a.ts);
   return saveJournal(list.slice(0, MAX_ENTRIES));
 }
@@ -512,9 +595,10 @@ async function saveNewEntry(reading) {
   if (!persistEntry()) $("note-status").textContent = "⚠️ 浏览器存储空间不足，这次占卜没能存进日记。";
 }
 
-function openJournal() {
+async function openJournal() {
   renderJournal();
   showStep("step-journal");
+  if (await syncJournal(true) && !$("step-journal").hidden) renderJournal();
 }
 
 function fmtTime(ts) {
@@ -557,8 +641,14 @@ function onJournalClick(e) {
       setTimeout(() => { del.classList.remove("armed"); del.textContent = "删除"; }, 3000);
       return;
     }
-    saveJournal(loadJournal().filter((x) => x.id !== del.dataset.del));
+    const id = del.dataset.del;
+    saveJournal(loadJournal().filter((x) => x.id !== id));
     renderJournal();
+    if (sync.remote !== false) {
+      journalFetch("DELETE", { id }).then((r) => {
+        if (r.error) setSyncStatus(`云端删除失败（${r.error}），下次同步时这条记录可能会重新出现。`, "warn");
+      });
+    }
     return;
   }
   const open = e.target.closest("[data-open]");
@@ -569,7 +659,7 @@ function onJournalClick(e) {
 }
 
 // Restores a saved reading on the reveal screen: cards open, reading, follow-ups and note.
-function openEntry(entry) {
+function openEntry({ _pending, ...entry }) {
   state.entry = entry;
   state.topic = entry.topic;
   state.spread = entry.spread;
@@ -860,6 +950,7 @@ async function init() {
   CARDS = await (await fetch("data/cards.json")).json();
   CARD_BY_ID = new Map(CARDS.map((c) => [c.id, c]));
   $("btn-journal").disabled = false;
+  syncJournal(); // quietly pull the cloud journal and push any unsynced readings
   for (const c of CARDS) { const img = new Image(); img.src = c.image; }
   btn.disabled = false;
   btn.firstElementChild.textContent = "开始洗牌";

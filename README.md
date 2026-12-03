@@ -14,7 +14,10 @@
 | `public/data/cards.json` | 78 张牌的中文名、关键词和含义（由 `scripts/build-cards.py` 生成） |
 | `public/cards/` | 牌面图片（1909 年韦特原版，公有领域） |
 | `api/reading.js` | Vercel 后台函数：检查密码，调用 Claude，把解读一边生成一边传回网页 |
-| `lib/reading.js` | 解读的提示词、主题和牌阵定义 |
+| `api/followup.js` | 追问：结合同一组牌（可加一张补充牌）继续回答 |
+| `api/journal.js` | 塔罗日记的云端读写（需要先开通 Upstash Redis） |
+| `lib/reading.js` | 解读和追问的提示词、主题和牌阵定义 |
+| `lib/journal.js` | 通过 Upstash 的 REST 接口读写日记 |
 
 ## 发布到 Vercel
 
@@ -26,6 +29,18 @@
 4. 点击 **Deploy**。完成后打开 Vercel 给的网址，第一次解读时输入访问密码，浏览器会记住它。
 
 没有设置 `APP_PASSWORD` 时，线上的解读接口会拒绝所有请求，避免别人用掉你的额度。
+
+### 开通塔罗日记的云端同步（可选）
+
+不开通时，日记只保存在当前浏览器里；开通后，手机和电脑看到的是同一份日记，浏览器里原有的记录会在第一次打开网站时自动上传。
+
+1. 在 Vercel 打开 `tarot` 项目，进入 **Storage** 标签页，点 **Create Database**。
+2. 选择 **Upstash for Redis**（在 Marketplace 里），选免费方案，地区选离你近的（例如 Sydney）。
+3. 创建后把它 **Connect** 到 `tarot` 项目，勾选所有环境。Vercel 会自动加上 `KV_REST_API_URL` 和 `KV_REST_API_TOKEN` 这两个环境变量。
+4. 回到 **Deployments**，对最新的部署点 **Redeploy**，让新变量生效。
+5. 打开网站右上角的「塔罗日记」，看到“已同步到云端”就说明成功了。
+
+日记接口和解读一样受访问密码保护。
 
 ## 本地预览
 
