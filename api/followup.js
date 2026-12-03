@@ -1,16 +1,19 @@
 // Vercel serverless function: POST /api/followup
 // Body: { question, topic, spread, cards, reading, history: [{ question, extra?, answer }],
 //         followup: { question, extra?: { id, reversed } } }
-// Header: x-app-password must match the APP_PASSWORD environment variable.
-import { buildFollowup, checkConfig, checkPassword, errorMessage, streamFollowup } from "../lib/reading.js";
+// Auth: a Clerk session token, or x-app-password before Clerk is set up (lib/auth.js).
+import { buildFollowup, checkConfig, errorMessage, streamFollowup } from "../lib/reading.js";
+import { authenticate } from "../lib/auth.js";
+import { QuotaError, useQuota } from "../lib/quota.js";
 
 export default async function handler(req, res) {
   if (req.method !== "POST") {
     res.status(405).json({ error: "只支持 POST" });
     return;
   }
-  if (!checkPassword(req.headers["x-app-password"])) {
-    res.status(401).json({ error: "密码不正确" });
+  const user = await authenticate(req);
+  if (!user) {
+    res.status(401).json({ error: "请先登录" });
     return;
   }
   let messages;
@@ -25,6 +28,14 @@ export default async function handler(req, res) {
     checkConfig();
   } catch (err) {
     res.status(500).json({ error: errorMessage(err) });
+    return;
+  }
+
+  try {
+    await useQuota(user, "followup");
+  } catch (err) {
+    if (!(err instanceof QuotaError)) console.error(err);
+    res.status(err instanceof QuotaError ? 429 : 500).json({ error: err instanceof QuotaError ? err.message : errorMessage(err) });
     return;
   }
 

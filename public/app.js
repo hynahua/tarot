@@ -58,6 +58,7 @@ let CARD_BY_ID = new Map();
 const store = {
   get(k) { try { return localStorage.getItem(k); } catch { return null; } },
   set(k, v) { try { localStorage.setItem(k, v); } catch {} },
+  remove(k) { try { localStorage.removeItem(k); } catch {} },
 };
 
 // ---------- random ----------
@@ -178,6 +179,8 @@ function layoutDeck() {
 }
 
 function startDraw() {
+  if (!requireSignIn()) return;
+  $("ask-note").hidden = true;
   state.question = $("question").value.trim();
   state.tidy = tidyQuestion(state.question);
   state.picks = [];
@@ -367,7 +370,7 @@ async function tidyQuestion(question) {
   try {
     const res = await fetch("/api/tidy", {
       method: "POST",
-      headers: { "Content-Type": "application/json", "x-app-password": store.get("tarot-pw") ?? "" },
+      headers: { "Content-Type": "application/json", ...(await authHeaders()) },
       body: JSON.stringify({ question }),
     });
     if (!res.ok) return null;
@@ -426,22 +429,23 @@ async function requestReading() {
   }
 }
 
-// POSTs JSON with the saved password; asks for the password on 401 and retries.
-// Resolves to the Response, { cancelled: true }, or { error: message }.
+// POSTs JSON with the caller's credentials. On 401 it asks the user to sign
+// in (Clerk) or for the password (before Clerk is set up), retrying after a
+// password. Resolves to the Response, { cancelled: true }, or { error: message }.
 async function apiPost(url, body) {
   for (;;) {
     let res;
     try {
       res = await fetch(url, {
         method: "POST",
-        headers: { "Content-Type": "application/json", "x-app-password": store.get("tarot-pw") ?? "" },
+        headers: { "Content-Type": "application/json", ...(await authHeaders()) },
         body,
       });
     } catch {
       return { error: "网络连接失败，请稍后再试。" };
     }
     if (res.status === 401) {
-      if (await askPassword(store.get("tarot-pw") != null)) continue;
+      if (await askToSignIn()) continue;
       return { cancelled: true };
     }
     if (!res.ok) {
@@ -475,19 +479,28 @@ function showError(msg) {
 }
 
 // ---------- journal ----------
-// Saved in this browser right away (also an offline cache), and synced to the
-// server's /api/journal when cloud storage is set up, so every device sees it.
-const JOURNAL_KEY = "tarot-journal";
+// Each person (identified by their password) has their own journal. It is
+// saved in this browser right away (also an offline cache, kept per person),
+// and synced to the server's /api/journal when cloud storage is set up.
+const LEGACY_JOURNAL_KEY = "tarot-journal"; // the cache from before accounts existed
 const MAX_ENTRIES = 300;
 const MAX_FOLLOWUPS = 10; // keep in sync with lib/reading.js
 
+const sync = {
+  remote: null, // null unknown, true cloud, false local only
+  user: store.get("tarot-user"), // whose journal this browser last opened
+  chain: Promise.resolve(),
+};
+const journalKey = () => `tarot-journal:u:${sync.user ?? ""}`;
+
 function loadJournal() {
-  try { return JSON.parse(localStorage.getItem(JOURNAL_KEY)) ?? []; } catch { return []; }
+  if (!sync.user) return [];
+  try { return JSON.parse(localStorage.getItem(journalKey())) ?? []; } catch { return []; }
 }
 function saveJournal(list) {
-  try { localStorage.setItem(JOURNAL_KEY, JSON.stringify(list)); return true; } catch { return false; }
+  if (!sync.user) return false;
+  try { localStorage.setItem(journalKey(), JSON.stringify(list)); return true; } catch { return false; }
 }
-const sync = { remote: null, chain: Promise.resolve() }; // remote: null unknown, true cloud, false local only
 
 // Calls /api/journal. Asks for the password on 401 only when `interactive`.
 async function journalFetch(method, payload, interactive = false) {
@@ -496,15 +509,15 @@ async function journalFetch(method, payload, interactive = false) {
     try {
       res = await fetch("/api/journal", {
         method,
-        headers: { "Content-Type": "application/json", "x-app-password": store.get("tarot-pw") ?? "" },
+        headers: { "Content-Type": "application/json", ...(await authHeaders()) },
         body: payload ? JSON.stringify(payload) : undefined,
       });
     } catch {
       return { error: "网络连接失败" };
     }
     if (res.status === 401) {
-      if (interactive && await askPassword(store.get("tarot-pw") != null)) continue;
-      return { error: "需要密码", auth: true };
+      if (interactive && await askToSignIn()) continue;
+      return { error: "需要登录", auth: true };
     }
     const data = await res.json().catch(() => ({}));
     if (!res.ok) return { error: data.error ?? `服务器返回 ${res.status}` };
@@ -518,14 +531,54 @@ function setSyncStatus(text, cls = "") {
   el.className = `sync-status ${cls}`;
 }
 
-// Pulls the cloud journal into the local cache. The first time, and for any
-// entry that failed to upload earlier, local entries are pushed up first.
+// Shows whose journal this is (only with accounts).
+function showWho() {
+  const user = auth.clerk?.user;
+  $("who").hidden = !user;
+  $("who-name").textContent = user ? (user.primaryEmailAddress?.emailAddress ?? user.fullName ?? "") : "";
+}
+
+// The signed-in account decides whose journal this is. When it changes,
+// switch to that account's cache and close any reading of the previous one.
+function setUser(id) {
+  if (id === sync.user) return;
+  sync.user = id;
+  sync.remote = null;
+  if (id) store.set("tarot-user", id); else store.remove("tarot-user");
+  if (state.entry) {
+    state.entry = null;
+    if (!$("step-reveal").hidden) showStep("step-ask");
+  }
+  showWho();
+}
+
+// The cache from before accounts goes to whoever first signs in on this
+// browser. Entries it had already uploaded are in the cloud (the server gives
+// them to the owner), so only ones that never made it up are carried over.
+function adoptLegacyCache(configured) {
+  let legacy;
+  try { legacy = JSON.parse(localStorage.getItem(LEGACY_JOURNAL_KEY)); } catch { legacy = null; }
+  if (!Array.isArray(legacy)) return;
+  const uploaded = store.get("tarot-journal-migrated") === "1";
+  const mine = new Set(loadJournal().map((e) => e.id));
+  const carry = legacy.filter((e) => !mine.has(e.id) && (!configured || !uploaded || e._pending));
+  if (carry.length) saveJournal([...loadJournal(), ...carry.map((e) => ({ ...e, _pending: true }))].sort((a, b) => b.ts - a.ts));
+  try { localStorage.removeItem(LEGACY_JOURNAL_KEY); localStorage.removeItem("tarot-journal-migrated"); } catch {}
+}
+
+// Pulls this person's cloud journal into the local cache, pushing up first
+// any entry that hasn't been uploaded yet.
 async function syncJournal(interactive = false) {
   const r = await journalFetch("GET", null, interactive);
   if (r.error) {
-    setSyncStatus(r.auth ? "输入密码后才能同步云端日记。现在显示的是这台设备上的记录。" : `暂时连不上云端（${r.error}），现在显示的是这台设备上的记录。`, "warn");
+    setSyncStatus(r.auth
+      ? (auth.mode === "clerk" ? "登录后就能看到你的塔罗日记。" : "输入密码后才能同步云端日记。现在显示的是这台设备上的记录。")
+      : `暂时连不上云端（${r.error}），现在显示的是这台设备上的记录。`, "warn");
     return false;
   }
+  sync.seen = authIdentity();
+  setUser(r.user);
+  adoptLegacyCache(r.configured);
   if (!r.configured) {
     sync.remote = false;
     const seen = r.envNames?.length ? `服务器看到的相关变量：${r.envNames.join("、")}，但没有配成一对可用的地址和密钥。` : "服务器上还没有 Upstash 的连接变量。";
@@ -534,10 +587,7 @@ async function syncJournal(interactive = false) {
   }
   sync.remote = true;
   const remote = new Map(r.entries.map((e) => [e.id, e]));
-  const migrated = store.get("tarot-journal-migrated") === "1";
-  const local = loadJournal();
-  const upload = local.filter((e) => e._pending || (!migrated && !remote.has(e.id)))
-    .map(({ _pending, ...e }) => e);
+  const upload = loadJournal().filter((e) => e._pending).map(({ _pending, ...e }) => e);
   for (let i = 0; i < upload.length; i += 50) {
     const put = await journalFetch("PUT", { entries: upload.slice(i, i + 50) });
     if (put.error) {
@@ -546,10 +596,16 @@ async function syncJournal(interactive = false) {
     }
   }
   for (const e of upload) remote.set(e.id, e);
-  store.set("tarot-journal-migrated", "1");
   saveJournal([...remote.values()].sort((a, b) => b.ts - a.ts));
-  setSyncStatus("✓ 已同步到云端，手机和电脑都能看到同一份日记。", "ok");
+  setSyncStatus("✓ 已同步到云端，手机和电脑都能看到你的日记。", "ok");
   return true;
+}
+
+// Signs out and lets someone else sign in on this browser.
+async function switchUser() {
+  if (!auth.clerk) return;
+  await auth.clerk.signOut();
+  auth.clerk.openSignIn();
 }
 
 // Writes state.entry to the local cache, then uploads it (uploads run one at a
@@ -581,6 +637,8 @@ function cacheEntry(entry) {
 
 async function saveNewEntry(reading) {
   const tidied = await state.tidy;
+  // learn whose journal this goes into (the password may have just changed)
+  if (!sync.user || sync.seen !== authIdentity()) await syncJournal();
   state.entry = {
     id: `${Date.now().toString(36)}${randInt(1e6).toString(36)}`,
     ts: Date.now(),
@@ -609,6 +667,10 @@ function fmtTime(ts) {
 function renderJournal() {
   const list = loadJournal();
   const el = $("journal-list");
+  if (auth.mode === "clerk" && !auth.clerk?.user) {
+    el.innerHTML = '<div class="j-empty">登录后可以看到你的塔罗日记。<br><button type="button" class="link-btn" data-signin>登录 / 注册</button></div>';
+    return;
+  }
   if (!list.length) {
     el.innerHTML = '<div class="j-empty">还没有记录。完成一次占卜后，会自动出现在这里。</div>';
     return;
@@ -633,6 +695,7 @@ function renderJournal() {
 }
 
 function onJournalClick(e) {
+  if (e.target.closest("[data-signin]")) return auth.clerk?.openSignIn();
   const del = e.target.closest("[data-del]");
   if (del) {
     // two taps to delete, so a stray tap can't lose a reading
@@ -788,6 +851,137 @@ function onNoteInput() {
   }, 500);
 }
 
+// ---------- sign-in ----------
+// With Clerk configured on the server, people sign in with email or Google and
+// each account has its own journal. Without it, the old shared password works.
+const auth = { mode: "password", clerk: null, lastId: undefined, failed: false };
+
+async function authHeaders() {
+  if (auth.mode === "clerk") {
+    const token = await auth.clerk?.session?.getToken().catch(() => null);
+    return token ? { Authorization: `Bearer ${token}` } : {};
+  }
+  return { "x-app-password": store.get("tarot-pw") ?? "" };
+}
+
+// Something that changes when a different person signs in on this browser.
+function authIdentity() {
+  return auth.mode === "clerk" ? auth.clerk?.user?.id ?? null : store.get("tarot-pw");
+}
+
+// Resolves true when the caller should retry the request now.
+async function askToSignIn() {
+  if (auth.mode === "clerk") {
+    auth.clerk?.openSignIn();
+    return false;
+  }
+  return askPassword(store.get("tarot-pw") != null);
+}
+
+function loadScript(src, attrs = {}) {
+  return new Promise((resolve, reject) => {
+    const el = document.createElement("script");
+    el.src = src;
+    el.async = true;
+    el.crossOrigin = "anonymous";
+    for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+    el.onload = resolve;
+    el.onerror = () => reject(new Error(`无法加载 ${src}`));
+    document.head.appendChild(el);
+  });
+}
+
+// Loads Clerk's script and sign-in screens from the app's own Clerk domain,
+// which is encoded in the publishable key.
+async function loadClerk(publishableKey) {
+  const domain = atob(publishableKey.split("_")[2]).replace(/\$$/, "");
+  await loadScript(`https://${domain}/npm/@clerk/ui@1/dist/ui.browser.js`);
+  await loadScript(`https://${domain}/npm/@clerk/clerk-js@6/dist/clerk.browser.js`, { "data-clerk-publishable-key": publishableKey });
+  const { zhCN } = await import("./vendor/clerk-zh-CN.js");
+  await window.Clerk.load({
+    ui: { ClerkUI: window.__internal_ClerkUICtor },
+    localization: zhCN,
+    appearance: {
+      variables: {
+        colorPrimary: "#e0bb6e", colorPrimaryForeground: "#2a1d05",
+        colorBackground: "#1a1438", colorForeground: "#f1ecfa",
+        colorMutedForeground: "#a9a1c8", colorInput: "#0f0b26", colorInputForeground: "#f1ecfa",
+        colorNeutral: "#f1ecfa", borderRadius: "12px",
+        fontFamily: '"PingFang SC", "Noto Sans SC", system-ui, sans-serif',
+      },
+    },
+  });
+  return window.Clerk;
+}
+
+async function initAuth() {
+  let cfg = { auth: "password" };
+  try { cfg = await (await fetch("api/config")).json(); } catch { /* offline: keep password mode */ }
+  if (cfg.auth !== "clerk") return;
+  auth.mode = "clerk";
+  renderAccount();
+  try {
+    auth.clerk = await loadClerk(cfg.publishableKey);
+  } catch (err) {
+    console.error(err);
+    auth.failed = true;
+    renderAccount();
+    return;
+  }
+  auth.clerk.addListener(onAccountChange);
+  onAccountChange();
+}
+
+function onAccountChange() {
+  renderAccount();
+  showWho();
+  const id = auth.clerk?.user?.id ?? null;
+  if (id === auth.lastId) return;
+  const prev = auth.lastId;
+  auth.lastId = id;
+  if (id) {
+    syncJournal().then(() => { if (!$("step-journal").hidden) renderJournal(); });
+    return;
+  }
+  // Signed out: forget the previous account's copy if it's safely in the cloud.
+  if (prev && sync.remote === true) store.remove(`tarot-journal:u:${prev}`);
+  setUser(null);
+  if (!$("step-journal").hidden) renderJournal();
+}
+
+// The account area in the top bar: a sign-in button, or Clerk's avatar menu.
+function renderAccount() {
+  const box = $("account");
+  if (auth.mode !== "clerk") { box.hidden = true; return; }
+  box.hidden = false;
+  if (auth.clerk?.user) {
+    if (!box.dataset.mounted) {
+      box.innerHTML = "";
+      auth.clerk.mountUserButton(box);
+      box.dataset.mounted = "1";
+    }
+    return;
+  }
+  if (box.dataset.mounted) {
+    auth.clerk.unmountUserButton(box);
+    delete box.dataset.mounted;
+  }
+  box.innerHTML = `<button type="button" class="nav-btn" id="btn-signin">${auth.failed ? "登录服务加载失败" : auth.clerk ? "登录 / 注册" : "正在加载……"}</button>`;
+  $("btn-signin").disabled = !auth.clerk;
+  $("btn-signin").onclick = () => auth.clerk?.openSignIn();
+}
+
+// With accounts, a reading needs someone signed in (the AI isn't free).
+function requireSignIn() {
+  if (auth.mode !== "clerk" || auth.clerk?.user) return true;
+  const note = $("ask-note");
+  note.hidden = false;
+  note.textContent = auth.failed ? "登录服务暂时加载不出来，请刷新页面再试。"
+    : auth.clerk ? "请先登录或注册，就可以开始占卜了。" : "登录组件还在加载，请稍等几秒。";
+  auth.clerk?.openSignIn();
+  return false;
+}
+
 // ---------- password ----------
 function askPassword(wasWrong) {
   return new Promise((resolve) => {
@@ -914,6 +1108,7 @@ function renderReading(out, text, streaming) {
 
 // ---------- init ----------
 async function init() {
+  const authReady = initAuth();
   makeStars();
   renderOptions();
   $("btn-shuffle").onclick = startDraw;
@@ -939,6 +1134,8 @@ async function init() {
   $("btn-to-journal").onclick = openJournal;
   $("btn-journal-back").onclick = () => showStep("step-ask");
   $("journal-list").addEventListener("click", onJournalClick);
+  $("btn-switch").onclick = switchUser;
+  showWho();
   const cd = $("card-dialog");
   $("cd-close").onclick = () => cd.close();
   cd.addEventListener("click", (e) => { if (e.target === cd) cd.close(); });
@@ -951,7 +1148,8 @@ async function init() {
   CARDS = await (await fetch("data/cards.json")).json();
   CARD_BY_ID = new Map(CARDS.map((c) => [c.id, c]));
   $("btn-journal").disabled = false;
-  syncJournal(); // quietly pull the cloud journal and push any unsynced readings
+  await authReady;
+  if (auth.mode === "password") syncJournal(); // quietly pull the cloud journal and push any unsynced readings
   for (const c of CARDS) { const img = new Image(); img.src = c.image; }
   btn.disabled = false;
   btn.firstElementChild.textContent = "开始洗牌";

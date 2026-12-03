@@ -1,20 +1,21 @@
 // Vercel serverless function: the tarot journal, synced across devices.
-//   GET                          → { configured, entries }
+//   GET                          → { configured, user, entries }
 //   PUT    { entries: [...] }    → { ok: true }   (insert or replace by id)
 //   DELETE { id }                → { ok: true }
-// Header: x-app-password must match the APP_PASSWORD environment variable.
-import { checkPassword } from "../lib/reading.js";
+// The signed-in account (see lib/auth.js) decides whose journal is read and written.
+import { authenticate } from "../lib/auth.js";
 import { deleteEntry, journalConfigured, listEntries, saveEntries, storageEnvNames } from "../lib/journal.js";
 
 export default async function handler(req, res) {
-  if (!checkPassword(req.headers["x-app-password"])) {
-    res.status(401).json({ error: "密码不正确" });
+  const user = await authenticate(req);
+  if (!user) {
+    res.status(401).json({ error: "请先登录" });
     return;
   }
   res.setHeader("Cache-Control", "no-store");
   if (!journalConfigured()) {
     // Storage not set up yet: the browser keeps the journal locally.
-    res.status(200).json({ configured: false, entries: [], envNames: storageEnvNames() });
+    res.status(200).json({ configured: false, user: user.id, entries: [], envNames: storageEnvNames() });
     return;
   }
   let body = req.body;
@@ -26,12 +27,12 @@ export default async function handler(req, res) {
   }
   try {
     if (req.method === "GET") {
-      res.status(200).json({ configured: true, entries: await listEntries() });
+      res.status(200).json({ configured: true, user: user.id, entries: await listEntries(user) });
     } else if (req.method === "PUT") {
-      await saveEntries(body?.entries);
+      await saveEntries(user, body?.entries);
       res.status(200).json({ ok: true });
     } else if (req.method === "DELETE") {
-      await deleteEntry(body?.id);
+      await deleteEntry(user, body?.id);
       res.status(200).json({ ok: true });
     } else {
       res.status(405).json({ error: "不支持的请求" });
