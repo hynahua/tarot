@@ -34,3 +34,10 @@ npm install
 ANTHROPIC_API_KEY=你的密钥 npm run dev
 # 打开 http://localhost:3000
 ```
+
+## 自动质检和自动上线
+
+1. 每次 push 或开 PR，GitHub Actions 会运行 `npm run check`（配置在 `.github/workflows/check.yml`）：检查代码语法、78 张牌和图片是否齐全、有没有误把密钥提交进来、线上密码保护是否正常、网站能否启动。PR 页面上绿勾表示通过，红叉点进去能看到哪里出了问题。
+2. PR 合并进 `main` 后，Vercel 会自动部署，大约一分钟后线上网址就是最新版本。每个 PR 也会有一个 Vercel 预览链接，合并前可以先看效果。
+
+本地也可以跑同样的检查：`npm run check`。

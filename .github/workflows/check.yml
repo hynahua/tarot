@@ -1,0 +1,29 @@
+# GitHub Actions：每次 push 或开 PR，自动请"质检员"检查一遍代码。
+# 检查不通过时，PR 页面会显示红叉，提醒先修好再合并。
+# 部署本身由 Vercel 负责：合并进 main 后它会自动上线。
+name: 自动质检
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: 取出代码
+        uses: actions/checkout@v5
+      - name: 准备 Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - name: 安装依赖
+        run: npm ci
+      - name: 运行检查（语法、牌面图片、密钥扫描、密码保护、网站能否启动）
+        run: npm run check
