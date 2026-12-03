@@ -8,7 +8,7 @@ import { deleteEntry, journalConfigured, listEntries, saveEntries, storageEnvNam
 
 export default async function handler(req, res) {
   const user = await authenticate(req);
-  if (!user) {
+  if (!user || user.guest) {
     res.status(401).json({ error: "请先登录" });
     return;
   }

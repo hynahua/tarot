@@ -143,7 +143,7 @@ function updateExamples() {
 }
 
 function showStep(id) {
-  for (const s of ["step-ask", "step-draw", "step-reveal", "step-journal"]) $(s).hidden = s !== id;
+  for (const s of ["step-gate", "step-ask", "step-draw", "step-reveal", "step-journal"]) $(s).hidden = s !== id;
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
@@ -317,6 +317,7 @@ function startReveal(restored = false) {
   $("btn-again").hidden = true;
   $("btn-to-journal").hidden = true;
   $("after").hidden = true;
+  $("guest-cta").hidden = true;
   showStep("step-reveal");
   showTidiedQuestion();
 }
@@ -422,8 +423,10 @@ async function requestReading() {
   const text = await readStream(res, (t) => renderReading(out, t, true));
   renderReading(out, text, false);
   $("btn-again").hidden = false;
-  $("btn-to-journal").hidden = false;
-  if (out._secs?.some((sec) => sec.heading)) {
+  $("btn-to-journal").hidden = isGuest();
+  if (isGuest()) {
+    $("guest-cta").hidden = false;
+  } else if (out._secs?.some((sec) => sec.heading)) {
     await saveNewEntry(text);
     showAfter();
   }
@@ -856,10 +859,17 @@ function onNoteInput() {
 // each account has its own journal. Without it, the old shared password works.
 const auth = { mode: "password", clerk: null, lastId: undefined, failed: false };
 
+// A visitor who chose "游客进入" (remembered for this browser tab only).
+function isGuest() {
+  if (auth.mode !== "clerk" || auth.clerk?.user) return false;
+  try { return sessionStorage.getItem("tarot-guest") === "1"; } catch { return false; }
+}
+
 async function authHeaders() {
   if (auth.mode === "clerk") {
     const token = await auth.clerk?.session?.getToken().catch(() => null);
-    return token ? { Authorization: `Bearer ${token}` } : {};
+    if (token) return { Authorization: `Bearer ${token}` };
+    return isGuest() ? { "x-guest": "1" } : {};
   }
   return { "x-app-password": store.get("tarot-pw") ?? "" };
 }
@@ -920,12 +930,15 @@ async function initAuth() {
   if (cfg.auth !== "clerk") return;
   auth.mode = "clerk";
   renderAccount();
+  if (!isGuest()) showStep("step-gate"); // until we know whether someone is signed in
   try {
     auth.clerk = await loadClerk(cfg.publishableKey);
   } catch (err) {
     console.error(err);
     auth.failed = true;
     renderAccount();
+    $("gate-error").hidden = false;
+    $("gate-error").textContent = "登录服务暂时加载不出来，可以先用游客进入，或稍后刷新再试。";
     return;
   }
   auth.clerk.addListener(onAccountChange);
@@ -940,6 +953,8 @@ function onAccountChange() {
   const prev = auth.lastId;
   auth.lastId = id;
   if (id) {
+    try { sessionStorage.removeItem("tarot-guest"); } catch {}
+    if (!$("step-gate").hidden) showStep("step-ask");
     syncJournal().then(() => { if (!$("step-journal").hidden) renderJournal(); });
     return;
   }
@@ -947,6 +962,7 @@ function onAccountChange() {
   if (prev && sync.remote === true) store.remove(`tarot-journal:u:${prev}`);
   setUser(null);
   if (!$("step-journal").hidden) renderJournal();
+  if (!isGuest()) showStep("step-gate");
 }
 
 // The account area in the top bar: a sign-in button, or Clerk's avatar menu.
@@ -973,7 +989,7 @@ function renderAccount() {
 
 // With accounts, a reading needs someone signed in (the AI isn't free).
 function requireSignIn() {
-  if (auth.mode !== "clerk" || auth.clerk?.user) return true;
+  if (auth.mode !== "clerk" || auth.clerk?.user || isGuest()) return true;
   const note = $("ask-note");
   note.hidden = false;
   note.textContent = auth.failed ? "登录服务暂时加载不出来，请刷新页面再试。"
@@ -1135,6 +1151,16 @@ async function init() {
   $("btn-journal-back").onclick = () => showStep("step-ask");
   $("journal-list").addEventListener("click", onJournalClick);
   $("btn-switch").onclick = switchUser;
+  $("btn-gate-signin").onclick = () => {
+    if (auth.clerk) return auth.clerk.openSignIn();
+    $("gate-error").hidden = false;
+    $("gate-error").textContent = auth.failed ? "登录服务暂时加载不出来，请稍后刷新再试。" : "登录组件还在加载，请稍等几秒再点。";
+  };
+  $("btn-gate-guest").onclick = () => {
+    try { sessionStorage.setItem("tarot-guest", "1"); } catch {}
+    showStep("step-ask");
+  };
+  $("btn-guest-signin").onclick = () => auth.clerk?.openSignIn();
   showWho();
   const cd = $("card-dialog");
   $("cd-close").onclick = () => cd.close();

@@ -41,6 +41,16 @@
       <p class="tagline">静下心来，聆听牌的低语</p>
     </header>
 
+    <!-- 0. 入口：登录 / 注册，或游客进入（只在开通账号登录后出现） -->
+    <section id="step-gate" class="panel ornate gate" hidden>
+      <h2 class="gate-title">欢迎来到塔罗占卜</h2>
+      <p class="gate-sub">登录后，每次占卜都会存进你的塔罗日记，可以写笔记、追问，换手机也能看到。</p>
+      <button class="primary wide" id="btn-gate-signin"><span>登录 / 注册</span></button>
+      <button class="ghost wide" id="btn-gate-guest">游客进入</button>
+      <p class="hint center gate-note">游客可以体验一次占卜，但不会保存记录，也不能追问。</p>
+      <p class="hint center gate-error" id="gate-error" hidden></p>
+    </section>
+
     <!-- 1. 提问 -->
     <section id="step-ask" class="panel ornate">
       <div class="field">
@@ -85,6 +95,11 @@
         <button class="primary" id="btn-read" disabled><span>✦ 开始解读 ✦</span></button>
       </div>
       <div class="reading" id="reading" hidden aria-live="polite"></div>
+
+      <div class="panel guest-cta" id="guest-cta" hidden>
+        <p>游客模式不会保存这次占卜，也不能追问。注册登录后，就能把占卜存进塔罗日记、写笔记和追问。</p>
+        <button class="primary" id="btn-guest-signin"><span>登录 / 注册</span></button>
+      </div>
 
       <div class="after" id="after" hidden>
         <section class="panel fu-panel">
