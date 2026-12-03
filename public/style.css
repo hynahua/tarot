@@ -647,3 +647,14 @@ dialog h2 { margin: 0 0 16px; font-family: var(--serif); font-size: 19px; color:
 .sync-status { display: inline-block; margin-top: 4px; }
 .sync-status.ok { color: var(--gold-hi); }
 .sync-status.warn { color: #e8c48a; }
+.who { margin: 0 0 6px; color: var(--muted); font-size: 14px; }
+.who[hidden] { display: none; }
+.who b { color: var(--gold-hi); font-family: var(--serif); }
+.link-btn { font: inherit; color: var(--gold); background: none; border: none; padding: 0; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.link-btn:hover { color: var(--gold-hi); }
+.top-nav { gap: 10px; align-items: center; }
+.account { display: flex; align-items: center; min-height: 36px; }
+.account[hidden] { display: none; }
+.ask-note { margin-top: 12px; color: var(--gold-hi); }
+.ask-note[hidden] { display: none; }
+.j-empty .link-btn { margin-top: 8px; font-size: 15px; }

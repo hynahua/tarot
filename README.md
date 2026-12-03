@@ -17,7 +17,11 @@
 | `api/followup.js` | 追问：结合同一组牌（可加一张补充牌）继续回答 |
 | `api/journal.js` | 塔罗日记的云端读写（需要先开通 Upstash Redis） |
 | `lib/reading.js` | 解读和追问的提示词、主题和牌阵定义 |
-| `lib/journal.js` | 通过 Upstash 的 REST 接口读写日记 |
+| `lib/journal.js` | 通过 Upstash 的 REST 接口读写日记（每个账号一份） |
+| `lib/auth.js` | 登录：配置了 Clerk 就用账号登录，否则用访问密码 |
+| `lib/quota.js` | 每人每天的免费次数和全站每日上限 |
+| `api/config.js` | 告诉网页该用哪种登录方式 |
+| `public/vendor/clerk-zh-CN.js` | Clerk 登录界面的中文（来自 `@clerk/localizations`，MIT） |
 
 ## 发布到 Vercel
 
@@ -40,7 +44,30 @@
 4. 回到 **Deployments**，对最新的部署点 **Redeploy**，让新变量生效。
 5. 打开网站右上角的「塔罗日记」，看到“已同步到云端”就说明成功了。
 
-日记接口和解读一样受访问密码保护。
+日记接口和解读一样需要登录（或访问密码）。
+
+### 开通账号登录（Clerk，可选）
+
+开通后，任何人都可以用邮箱或 Google 注册登录，每个账号有自己的日记。没开通时，网站继续用访问密码。
+
+1. 在 [clerk.com](https://clerk.com) 注册，创建一个应用（Application），登录方式勾选 **Email** 和 **Google**。
+2. 在 Clerk 后台的 **API keys** 页面复制 **Publishable key**（`pk_` 开头）和 **Secret key**（`sk_` 开头）。
+3. 在 Vercel 的 tarot 项目 → **Settings → Environment Variables** 里添加：
+   - `CLERK_PUBLISHABLE_KEY`：Publishable key
+   - `CLERK_SECRET_KEY`：Secret key
+   - `OWNER_EMAIL`：站长的邮箱（用它注册的账号没有次数限制，并会接收开通账号前的旧日记）
+4. 重新部署。
+
+陌生人的用量限制（都可以用环境变量调整，按墨尔本时间每天零点重置）：
+
+| 变量 | 默认值 | 含义 |
+|---|---|---|
+| `DAILY_READINGS` | 3 | 每个账号每天可以占卜几次 |
+| `DAILY_FOLLOWUPS` | 10 | 每个账号每天可以追问几次 |
+| `DAILY_TIDY` | 20 | 每个账号每天整理问题的次数 |
+| `GLOBAL_DAILY_AI` | 100 | 全站（站长除外）每天占卜加追问的总次数上限 |
+
+次数统计存在 Upstash 里，所以开放注册前需要先开通 Upstash；没开通时只有站长能用。开通 Clerk 后，`APP_PASSWORD` 就不再起作用，可以删掉。
 
 ## 本地预览
 

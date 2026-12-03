@@ -20,6 +20,7 @@
   <main>
     <nav class="top-nav">
       <button type="button" class="nav-btn" id="btn-journal" disabled><span class="ico">☾</span>塔罗日记</button>
+      <div class="account" id="account" hidden></div>
     </nav>
 
     <header class="site-head">
@@ -60,6 +61,7 @@
       </div>
 
       <button class="primary wide" id="btn-shuffle"><span>开始洗牌</span></button>
+      <p class="hint center ask-note" id="ask-note" hidden></p>
     </section>
 
     <!-- 2. 抽牌 -->
@@ -113,6 +115,7 @@
     <!-- 4. 塔罗日记 -->
     <section id="step-journal" hidden>
       <h2 class="page-title">塔 罗 日 记</h2>
+      <p class="who center" id="who" hidden>当前是 <b id="who-name"></b> 的日记 · <button type="button" class="link-btn" id="btn-switch">换个账号</button></p>
       <p class="hint center">每次占卜都会自动记在这里，点开可以回看解读、继续追问或补写笔记。<br><span id="sync-status" class="sync-status">正在连接云端……</span></p>
       <div class="journal-list" id="journal-list"></div>
       <div class="row center">
