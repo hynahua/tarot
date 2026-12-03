@@ -51,6 +51,16 @@ const TOPIC_GUIDE = {
 const ROMAN = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"];
 
 const $ = (id) => document.getElementById(id);
+// Card backs. "classic" is the CSS-drawn original; the rest are images in /backs.
+const BACKS = {
+  classic: "经典紫金", stars: "星图", geometry: "金色几何", moon: "月相", velvet: "酒红丝绒", compass: "太阳罗盘",
+};
+// The back each topic gets when the user leaves the choice on "随主题".
+const TOPIC_BACK = {
+  general: "classic", love: "velvet", career: "compass", money: "geometry", people: "stars", health: "moon",
+};
+const BACK_KEY = "tarot-card-back";
+
 const state = { topic: "general", spread: "timeline", question: "", deck: [], picks: [] };
 let CARDS = [];
 let CARD_BY_ID = new Map();
@@ -109,7 +119,8 @@ function renderOptions() {
     const mini = `<span class="mini${n > 3 ? " celtic" : ""}">${"<i></i>".repeat(n > 3 ? 8 : n)}</span>`;
     return `<button type="button" class="spread-opt" role="radio" data-key="${k}" aria-checked="${k === state.spread}">${mini}<b>${s.name}</b><small>${n} 张 · ${s.desc}</small></button>`;
   }).join("");
-  radioGroup($("topics"), (k) => { state.topic = k; renderGuide(); });
+  radioGroup($("topics"), (k) => { state.topic = k; renderGuide(); applyBack(); });
+  renderBacks();
   $("examples").addEventListener("click", (e) => {
     const b = e.target.closest("[data-ex]");
     if (!b) return;
@@ -122,6 +133,33 @@ function renderOptions() {
   $("question").addEventListener("input", updateExamples);
   renderGuide();
   radioGroup($("spreads"), (k) => (state.spread = k));
+}
+
+// Card-back picker: "auto" follows the topic, anything else is pinned and remembered.
+function backPref() {
+  const v = store.get(BACK_KEY);
+  return v && (v === "auto" || BACKS[v]) ? v : "auto";
+}
+function renderBacks() {
+  const pref = backPref();
+  const opt = (k, label, back) =>
+    `<button type="button" class="back-opt" role="radio" data-key="${k}" aria-checked="${k === pref}">` +
+    `<span class="thumb" data-back="${back}"><span class="back"></span></span><small>${label}</small></button>`;
+  $("backs").innerHTML = opt("auto", "随主题", "auto") +
+    Object.entries(BACKS).map(([k, label]) => opt(k, label, k)).join("");
+  radioGroup($("backs"), (k) => { store.set(BACK_KEY, k); applyBack(); });
+  applyBack();
+}
+function applyBack() {
+  const pref = backPref();
+  const back = pref === "auto" ? TOPIC_BACK[state.topic] : pref;
+  document.documentElement.dataset.back = back;
+  // The "随主题" thumbnail previews the back the current topic would get.
+  const auto = document.querySelector('.back-opt [data-back="auto"]');
+  if (auto) auto.dataset.show = TOPIC_BACK[state.topic];
+  $("back-note").textContent = pref === "auto"
+    ? `随主题：「${TOPICS[state.topic][0]}」用${BACKS[back]}卡背`
+    : `固定使用${BACKS[back]}卡背`;
 }
 
 // Topic-specific tip, placeholder and tappable example questions.
