@@ -53,8 +53,9 @@ process.env.VERCEL = "1";
 delete process.env.APP_PASSWORD;
 const { checkPassword } = await import(path.join(root, "lib/reading.js"));
 if (checkPassword("anything")) problems.push("线上没设密码时，接口竟然放行了");
-process.env.APP_PASSWORD = "test-pass";
-if (checkPassword("wrong") || !checkPassword("test-pass")) problems.push("密码检查不正确");
+const testPassword = "test-pass"; // a throwaway value only for this check
+process.env.APP_PASSWORD = testPassword;
+if (checkPassword("wrong") || !checkPassword(testPassword)) problems.push("密码检查不正确");
 ok("密码保护正常");
 
 // 5. The site actually starts and serves the page.
