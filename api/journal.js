@@ -4,7 +4,7 @@
 //   DELETE { id }                → { ok: true }
 // Header: x-app-password must match the APP_PASSWORD environment variable.
 import { checkPassword } from "../lib/reading.js";
-import { deleteEntry, journalConfigured, listEntries, saveEntries } from "../lib/journal.js";
+import { deleteEntry, journalConfigured, listEntries, saveEntries, storageEnvNames } from "../lib/journal.js";
 
 export default async function handler(req, res) {
   if (!checkPassword(req.headers["x-app-password"])) {
@@ -14,7 +14,7 @@ export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
   if (!journalConfigured()) {
     // Storage not set up yet: the browser keeps the journal locally.
-    res.status(200).json({ configured: false, entries: [] });
+    res.status(200).json({ configured: false, entries: [], envNames: storageEnvNames() });
     return;
   }
   let body = req.body;
