@@ -528,7 +528,8 @@ async function syncJournal(interactive = false) {
   }
   if (!r.configured) {
     sync.remote = false;
-    setSyncStatus("云端存储还没开通，日记暂时只保存在这台设备的浏览器里。", "warn");
+    const seen = r.envNames?.length ? `服务器看到的相关变量：${r.envNames.join("、")}，但没有配成一对可用的地址和密钥。` : "服务器上还没有 Upstash 的连接变量。";
+    setSyncStatus(`云端存储还没开通，日记暂时只保存在这台设备的浏览器里。（${seen}）`, "warn");
     return true;
   }
   sync.remote = true;
