@@ -10,8 +10,8 @@ function common(id,stops){ // stops: 5 colors light->dark
  <linearGradient id="foilL${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff4d2"/><stop offset="1" stop-color="#e2b866"/></linearGradient>
  <linearGradient id="foilD${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#c08a36"/><stop offset="1" stop-color="#6e4a17"/></linearGradient>
  <radialGradient id="gr${id}" cx=".5" cy=".42" r=".78">${stops.map((c,i)=>`<stop offset="${[0,.22,.45,.72,1][i]}" stop-color="${c}"/>`).join('')}</radialGradient>
- <radialGradient id="vig${id}" cx=".5" cy=".5" r=".72"><stop offset=".55" stop-color="#000" stop-opacity="0"/><stop offset=".8" stop-color="#000" stop-opacity=".18"/><stop offset="1" stop-color="#000" stop-opacity=".55"/></radialGradient>
- <radialGradient id="lit${id}" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#ffe9b0" stop-opacity=".22"/><stop offset=".4" stop-color="#ffe9b0" stop-opacity=".08"/><stop offset="1" stop-color="#ffe9b0" stop-opacity="0"/></radialGradient>
+ <radialGradient id="vig${id}" cx=".5" cy=".5" r=".72"><stop offset=".55" stop-color="#000" stop-opacity="0"/><stop offset=".8" stop-color="#000" stop-opacity=".1"/><stop offset="1" stop-color="#000" stop-opacity=".32"/></radialGradient>
+ <radialGradient id="lit${id}" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#ffe9b0" stop-opacity=".28"/><stop offset=".4" stop-color="#ffe9b0" stop-opacity=".11"/><stop offset="1" stop-color="#ffe9b0" stop-opacity="0"/></radialGradient>
  <filter id="emb${id}" x="-10%" y="-10%" width="120%" height="120%">
   <feGaussianBlur in="SourceAlpha" stdDeviation="1.1" result="b"/>
   <feSpecularLighting in="b" surfaceScale="2.6" specularConstant=".85" specularExponent="22" lighting-color="#fff6da" result="s"><feDistantLight azimuth="235" elevation="48"/></feSpecularLighting>
@@ -57,7 +57,7 @@ function starmap(){const id=1;let g='';
  [con,con.map(([x,y])=>[W-x,H-y])].forEach(c=>{a+=`<polyline points="${c.map(p=>p.join(',')).join(' ')}" fill="none" stroke="url(#foil1)" stroke-width=".8" opacity=".75"/>`;c.forEach(([x,y],i)=>{a+=`<circle cx="${x}" cy="${y}" r="5" fill="#fff3cf" filter="url(#glow1)" opacity=".55"/><g filter="url(#emb1)">${bstar(1,x,y,i%3?3.6:5.2,4,.3)}</g>`})});
  a+=`<g filter="url(#emb1)"><circle cx="${cx}" cy="${cy}" r="78" fill="none" stroke="url(#foil1)" stroke-width="1"/>${ticks(1,72,76,72,6,68,.8)}<circle cx="${cx}" cy="${cy}" r="62" fill="#0b1236" fill-opacity=".55" stroke="url(#foil1)" stroke-width="2"/><circle cx="${cx}" cy="${cy}" r="56" fill="none" stroke="url(#foil1)" stroke-width=".6" stroke-dasharray="1 3"/>
  ${bstar(1,cx,cy,50,8,.22,Math.PI/8)}${bstar(1,cx,cy,40,4,.2)}<circle cx="${cx}" cy="${cy}" r="7" fill="#0b1236" stroke="url(#foil1)" stroke-width="1.5"/><circle cx="${cx}" cy="${cy}" r="2.4" fill="url(#foilL1)"/></g>`;
- return wrap(id,['#33479b','#223275','#16205a','#0c1238','#060820'],g,a);}
+ return wrap(id,['#4b64ca','#3a4fa3','#2f3c87','#242d5f','#1f2243'],g,a);}
 
 // 2 金色几何
 function geo(){const id=2;let g='';
@@ -74,7 +74,7 @@ function geo(){const id=2;let g='';
   a+=`<line x1="${cx}" y1="${y+d*24}" x2="${cx}" y2="${cy-d*118}" stroke="url(#foil2)" stroke-width="1"/>`;
   [40,60,80].forEach((k,i)=>a+=`<circle cx="${cx}" cy="${y+d*(k+8)}" r="${2.4-i*.5}" fill="url(#foil2)"/>`);});
  a+=`</g>`;
- return wrap(id,['#4a2a6e','#38205a','#271544','#170b2c','#0b0517'],g,a);}
+ return wrap(id,['#674093','#563881','#452d6a','#33234f','#261e37'],g,a);}
 
 // 3 月相
 function moon(){const id=3;let g='';
@@ -93,7 +93,7 @@ function moon(){const id=3;let g='';
  a+=`<g filter="url(#emb3)">${m}</g>`;
  a+=`<g opacity=".38"><circle cx="${cx-12}" cy="${cy-10}" r="8" fill="#6e4a17"/><circle cx="${cx+14}" cy="${cy+12}" r="10" fill="#6e4a17"/><circle cx="${cx+9}" cy="${cy-20}" r="4" fill="#6e4a17"/><circle cx="${cx-16}" cy="${cy+18}" r="3.5" fill="#6e4a17"/><circle cx="${cx+24}" cy="${cy-4}" r="3" fill="#6e4a17"/></g>`;
  a+=`<circle cx="${cx}" cy="${cy}" r="42" fill="none" stroke="#fff3cf" stroke-width="1" opacity=".8"/>`;
- return wrap(id,['#3b2d7a','#2a1f63','#1d1548','#110c2e','#08061a'],g,a);}
+ return wrap(id,['#5544a2','#45378c','#382d70','#2b2452','#221f3b'],g,a);}
 
 // 4 极简酒红
 function plain(){const id=4;let g='';
@@ -105,7 +105,7 @@ function plain(){const id=4;let g='';
  [[-1],[1]].forEach(([d])=>{m+=`<line x1="${cx}" y1="${cy+d*38}" x2="${cx}" y2="${cy+d*150}" stroke="url(#foil4)" stroke-width="1"/>`;[60,95,130].forEach((k,i)=>m+=`<path d="M${cx-4+i} ${cy+d*k}L${cx} ${cy+d*k-5+i}L${cx+4-i} ${cy+d*k}L${cx} ${cy+d*k+5-i}Z" fill="url(#foil4)"/>`);
   m+=`<path d="M${cx-20} ${cy+d*160} Q${cx} ${cy+d*146} ${cx+20} ${cy+d*160}" fill="none" stroke="url(#foil4)" stroke-width="1.2"/><circle cx="${cx}" cy="${cy+d*166}" r="3" fill="url(#foil4)"/>`;});
  a+=`<g filter="url(#emb4)">${m}</g>`;
- return wrap(id,['#7a2a48','#5e1d38','#46132a','#2e0b1c','#17040d'],g,a);}
+ return wrap(id,['#a24065','#863456','#6d2b49','#52233a','#371c29'],g,a);}
 
 // 5 太阳罗盘
 function compass(){const id=5;let g='';
@@ -117,7 +117,7 @@ function compass(){const id=5;let g='';
  m+=`<circle cx="${cx}" cy="${cy}" r="20" fill="#0a2a30" stroke="url(#foil5)" stroke-width="2"/><circle cx="${cx}" cy="${cy}" r="13" fill="none" stroke="url(#foil5)" stroke-width=".6"/>${bstar(5,cx,cy,11,8,.45)}`;
  [[cx,52],[cx,H-52]].forEach(([x,y])=>m+=bstar(5,x,y,14,4,.28)+`<circle cx="${x}" cy="${y}" r="20" fill="none" stroke="url(#foil5)" stroke-width=".7"/>`);
  let a=`<circle cx="${cx}" cy="${cy}" r="120" fill="#04161a" fill-opacity=".35"/><g filter="url(#emb5)">${m}</g>`;
- return wrap(id,['#1f6a72','#16525a','#0f3c44','#08262c','#041417'],g,a);}
+ return wrap(id,['#338f98','#2b7781','#26606a','#1f474f','#1c3237'],g,a);}
 
 // Original card-back designs, drawn in code (no third-party artwork).
 // Every design is symmetric under a 180° turn, so a reversed card can't be told apart from the back.
