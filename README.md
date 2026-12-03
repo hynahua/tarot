@@ -53,7 +53,7 @@
 1. 在 [clerk.com](https://clerk.com) 注册，创建一个应用（Application），登录方式勾选 **Email** 和 **Google**。
 2. 在 Clerk 后台的 **API keys** 页面复制 **Publishable key**（`pk_` 开头）和 **Secret key**（`sk_` 开头）。
 3. 在 Vercel 的 tarot 项目 → **Settings → Environment Variables** 里添加：
-   - `CLERK_PUBLISHABLE_KEY`：Publishable key
+   - `CLERK_PUBLISHABLE_KEY`（写成 `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` 也可以）：Publishable key
    - `CLERK_SECRET_KEY`：Secret key
    - `OWNER_EMAIL`：站长的邮箱（用它注册的账号没有次数限制，并会接收开通账号前的旧日记）
 4. 重新部署。
