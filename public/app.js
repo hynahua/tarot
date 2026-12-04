@@ -1106,15 +1106,27 @@ function parseSections(text, streaming) {
   return sections;
 }
 
+// Card headings come first ("### 第3张｜建议｜…"): a position name such as 建议
+// must not turn a card into the advice section, so check for a card before the
+// summary/advice keywords.
+function sectionKind(h) {
+  if (!h) return "plain";
+  if (/^第\s*[0-9一二三四五六七八九十]+\s*张/.test(h) || state.picks.some((p) => h.includes(p.card.name))) return "card";
+  if (/整体|总结/.test(h)) return "summary";
+  if (/建议/.test(h)) return "advice";
+  return "card";
+}
+
 function sectionShell(sec, cardIdx) {
   const el = document.createElement("section");
   const h = sec.heading;
-  if (!h) {
+  const kind = sectionKind(h);
+  if (kind === "plain") {
     el.className = "sec";
-  } else if (/整体|总结/.test(h)) {
+  } else if (kind === "summary") {
     el.className = "sec sec-summary";
     el.innerHTML = '<div class="sec-head"><span class="badge">✦ SUMMARY ✦</span><h3>整体解读</h3></div>';
-  } else if (/建议/.test(h)) {
+  } else if (kind === "advice") {
     el.className = "sec sec-advice";
     el.innerHTML = '<div class="sec-head"><span class="badge">GUIDANCE</span><h3>给你的建议</h3></div>';
   } else {
@@ -1145,7 +1157,7 @@ function renderReading(out, text, streaming) {
   const parsed = parseSections(text, streaming);
   let cardIdx = 0;
   parsed.forEach((sec, i) => {
-    const isCard = sec.heading && !/整体|总结|建议/.test(sec.heading);
+    const isCard = sectionKind(sec.heading) === "card";
     if (!secs[i] || secs[i].heading !== sec.heading) {
       secs[i]?.el.remove();
       secs[i] = sectionShell(sec, cardIdx);
