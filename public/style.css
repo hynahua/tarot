@@ -54,6 +54,8 @@ main {
   position: relative; z-index: 1;
   max-width: 940px; margin: 0 auto;
   padding: 28px 16px 80px;
+  /* When opened from the home screen, keep clear of the phone's clock and home bar */
+  padding: calc(28px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(80px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));
 }
 
 /* ---------------- header ---------------- */
