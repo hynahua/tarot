@@ -522,26 +522,38 @@ html[data-back]:not([data-back="classic"]) .deck-card.preview .back {
 .flip.open { cursor: zoom-in; }
 
 /* card detail modal */
+/* The dialog itself never scrolls; .cd-grid inside it does. iPhone Safari is
+   unreliable at touch-scrolling a modal <dialog> directly, and the close button
+   then stays put without needing position: sticky. */
 dialog.card-dialog {
-  width: min(860px, calc(100vw - 24px)); max-height: calc(100dvh - 24px);
-  padding: 0; overflow: auto;
+  width: min(860px, calc(100vw - 24px));
+  max-height: calc(100vh - 24px); max-height: calc(100dvh - 24px);
+  padding: 0; overflow: hidden;
   border: 1px solid rgba(224,187,110,.55);
   background: radial-gradient(120% 60% at 50% 0%, #2a1f5c, #120d2c 70%);
 }
+dialog.card-dialog[open] { display: flex; flex-direction: column; }
+html.cd-lock, html.cd-lock body { overflow: hidden; }
 .card-dialog[open] { animation: cd-in .35s cubic-bezier(.2,.8,.2,1); }
 @keyframes cd-in { from { opacity: 0; transform: translateY(16px) scale(.97); } }
 .cd-close {
-  position: sticky; top: 10px; float: right; margin: 10px 10px 0 0; z-index: 2;
+  position: absolute; top: 10px; right: 10px; z-index: 2;
   width: 38px; height: 38px; border-radius: 50%; cursor: pointer;
   background: rgba(10, 7, 28, .8); color: var(--gold-hi); border: 1px solid rgba(224,187,110,.6); font-size: 16px;
 }
 .cd-close:hover { background: var(--gold-grad); color: #2a1d05; }
-.cd-grid { display: grid; grid-template-columns: minmax(0, 320px) 1fr; gap: 28px; padding: 28px; clear: none; }
+.cd-grid {
+  display: grid; grid-template-columns: minmax(0, 320px) 1fr; gap: 28px; padding: 28px;
+  flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch; touch-action: pan-y;
+}
 .cd-figure { display: flex; flex-direction: column; align-items: center; gap: 12px; }
 .cd-figure img {
   width: 100%; max-width: 320px; aspect-ratio: 300 / 527; object-fit: cover; border-radius: 12px; display: block;
   box-shadow: 0 0 0 1px var(--gold), 0 0 40px rgba(224,187,110,.35), 0 20px 50px rgba(0,0,0,.6);
   transition: transform .5s ease;
+  /* Let a finger on the picture scroll the panel instead of starting an image drag. */
+  pointer-events: none; -webkit-user-drag: none; -webkit-touch-callout: none; user-select: none;
 }
 .cd-figure img.reversed { transform: rotate(180deg); }
 .cd-rotate {
@@ -598,8 +610,11 @@ dialog h2 { margin: 0 0 16px; font-family: var(--serif); font-size: 19px; color:
   .sec-head h3 { font-size: 19px; }
   .sec-summary { padding: 26px 16px 18px; }
   .sec-summary .sec-head h3 { font-size: 21px; }
-  .cd-grid { grid-template-columns: 1fr; gap: 18px; padding: 20px 18px 24px; }
-  .cd-figure img { max-width: min(300px, 78vw); }
+  dialog.card-dialog { width: calc(100vw - 20px); max-height: calc(100vh - 20px); max-height: calc(100dvh - 20px); }
+  .cd-grid { grid-template-columns: 1fr; gap: 14px; padding: 56px 16px 24px; }
+  /* Sized by height so the card, its name and the start of the text fit on one phone screen. */
+  .cd-figure img { width: auto; height: min(44vh, 360px); height: min(44dvh, 360px); max-width: 70vw; }
+  .cd-close { width: 34px; height: 34px; font-size: 14px; }
   .cd-text h2 { font-size: 26px; text-align: center; }
   .cd-pos, .cd-en { text-align: center; }
   .cd-meanings { grid-template-columns: 1fr; }

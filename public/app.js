@@ -411,7 +411,14 @@ function initAmbience() {
   try { entered = sessionStorage.getItem(ENTERED_KEY) === "1"; } catch {}
   if (entered) {
     // Already inside this visit: start the music quietly on the first tap, no bell.
-    document.addEventListener("pointerdown", () => amb.unlock({ bell: false }), { once: true, capture: true });
+    // touchend/click, not pointerdown: iPhone only lets sound start on those.
+    const first = () => {
+      document.removeEventListener("touchend", first, true);
+      document.removeEventListener("click", first, true);
+      amb.unlock({ bell: false });
+    };
+    document.addEventListener("touchend", first, true);
+    document.addEventListener("click", first, true);
     return;
   }
   const door = $("door");
@@ -549,9 +556,9 @@ function openCardInfo({ card, reversed }, label) {
     box.querySelector(".mn").textContent = side.meaning;
   }
   const dlg = $("card-dialog");
+  document.documentElement.classList.add("cd-lock");
   dlg.showModal();
-  dlg.querySelector(".cd-text").scrollTop = 0;
-  dlg.scrollTop = 0;
+  dlg.querySelector(".cd-grid").scrollTop = 0;
 }
 
 // ---------- question guardrail ----------
@@ -1576,6 +1583,7 @@ async function init() {
   const cd = $("card-dialog");
   $("cd-close").onclick = () => cd.close();
   cd.addEventListener("click", (e) => { if (e.target === cd) cd.close(); });
+  cd.addEventListener("close", () => document.documentElement.classList.remove("cd-lock"));
   $("btn-again").onclick = () => { $("question").value = ""; showStep("step-ask"); };
   window.addEventListener("resize", () => { if (!$("step-draw").hidden) layoutDeck(); });
 
