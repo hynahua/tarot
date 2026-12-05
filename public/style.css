@@ -776,7 +776,7 @@ body.door-open { overflow: hidden; }
 .door-bell { width: 64px; height: 64px; filter: drop-shadow(0 0 18px rgba(224, 187, 110, .5)); transform-origin: 50% 10%; animation: bell-sway 3.2s ease-in-out infinite; }
 @keyframes bell-sway { 0%, 100% { transform: rotate(-6deg); } 50% { transform: rotate(6deg); } }
 .door-title { margin: 6px 0 10px; font-family: var(--serif); font-size: clamp(22px, 6vw, 28px); letter-spacing: .2em; color: var(--gold-hi); }
-.door-sub { margin: 0 0 26px; color: #ddd6f0; font-family: var(--serif); line-height: 1.9; font-size: 15px; }
+.door-sub { white-space: pre-line; text-wrap: balance; margin: 0 0 26px; color: #ddd6f0; font-family: var(--serif); line-height: 1.9; font-size: 15px; }
 .door .primary { padding-left: 42px; padding-right: 42px; }
 .door-quiet { display: block; margin: 18px auto 0; font-size: 14px; color: var(--muted); }
 .door-hint { margin-top: 22px; font-size: 12px; color: var(--faint); letter-spacing: .05em; }
