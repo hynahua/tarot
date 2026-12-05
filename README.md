@@ -66,6 +66,7 @@
 | `DAILY_READINGS` | 3 | 每个账号每天可以占卜几次 |
 | `DAILY_FOLLOWUPS` | 1 | 每个账号每天可以追问几次 |
 | `DAILY_TIDY` | 20 | 每个账号每天整理问题的次数 |
+| `DAILY_TRANSLATE` | 30 | 每个账号每天切换语言时翻译解读的次数（游客是 `DAILY_GUEST_TRANSLATE`，默认 3） |
 | `GLOBAL_DAILY_AI` | 100 | 全站（站长除外）每天占卜加追问的总次数上限 |
 | `DAILY_GUEST_READINGS` | 1 | 每个游客（按网络地址算）每天可以占卜几次 |
 | `GLOBAL_DAILY_GUEST` | 30 | 所有游客加起来每天最多占卜几次 |
