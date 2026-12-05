@@ -19,6 +19,13 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
+  <!-- Shared gradients and star for the spread picker icons -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
+    <linearGradient id="sg-gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fbe7b0"/><stop offset=".45" stop-color="#e0bb6e"/><stop offset="1" stop-color="#a87c32"/></linearGradient>
+    <linearGradient id="sg-violet" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4a3a9a"/><stop offset="1" stop-color="#241a55"/></linearGradient>
+    <radialGradient id="sg-glow"><stop offset="0" stop-color="#fbe7b0" stop-opacity=".55"/><stop offset="1" stop-color="#fbe7b0" stop-opacity="0"/></radialGradient>
+    <symbol id="sg-star" viewBox="-5 -5 10 10"><path d="M0-5L1.1-1.1 5 0 1.1 1.1 0 5-1.1 1.1-5 0-1.1-1.1Z"/></symbol>
+  </defs></svg>
   <div class="sky" aria-hidden="true">
     <div class="nebula"></div>
     <div class="starfield" id="starfield"></div>
