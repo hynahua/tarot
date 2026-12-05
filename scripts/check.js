@@ -28,6 +28,32 @@ for (const src of ["public/data/cards.json"]) {
   }
   ok(`${src}：${cards.length} 张牌，图片都在`);
 }
+// Every card also has its English text (shown when the site is switched to English).
+{
+  const cards = JSON.parse(readFileSync(path.join(root, "public/data/cards.json"), "utf8"));
+  const missing = cards.filter((c) => !c.nameEn || !c.en?.imagery || !c.en.upright?.keywords || !c.en.upright?.meaning || !c.en.reversed?.keywords || !c.en.reversed?.meaning);
+  if (missing.length) problems.push(`这些牌缺少英文内容：${missing.map((c) => c.id).join("、")}`);
+  else ok("78 张牌都有英文牌名、牌义和画面说明");
+}
+
+// The Chinese and English interface text cover the same things.
+{
+  const { _all } = await import(path.join(root, "public/i18n.js"));
+  const shape = (v) => (Array.isArray(v) ? `[${v.length}]` : v && typeof v === "object" ? Object.keys(v).sort().map((k) => `${k}:${shape(v[k])}`).join(",") : typeof v);
+  for (const [name, table] of Object.entries(_all)) {
+    if (shape(table.zh) !== shape(table.en)) problems.push(`public/i18n.js 里 ${name} 的中文和英文对不上（有一边少了内容）`);
+  }
+  const html = readFileSync(path.join(root, "public/index.html"), "utf8");
+  for (const [, key] of html.matchAll(/data-i18n(?:-ph|-aria)?="([^"]+)"/g)) {
+    if (!_all.UI.zh[key] || _all.UI.en[key] === undefined) problems.push(`index.html 用到的文字 ${key} 在 public/i18n.js 里没有`);
+  }
+  const app = readFileSync(path.join(root, "public/app.js"), "utf8");
+  for (const [, key] of app.matchAll(/\bt\("([A-Za-z]+)"/g)) {
+    if (!_all.UI.zh[key] || _all.UI.en[key] === undefined) problems.push(`app.js 用到的文字 ${key} 在 public/i18n.js 里没有`);
+  }
+  ok("中英文界面文字一一对应");
+}
+
 const { default: libCards } = await import(path.join(root, "lib/cards.js"));
 if (libCards.length !== 78) problems.push(`lib/cards.js 应该有 78 张牌，现在是 ${libCards.length} 张`);
 

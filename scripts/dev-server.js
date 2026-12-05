@@ -14,7 +14,7 @@ import screenHandler from "../api/screen.js";
 const ROUTES = { "/api/reading": handler, "/api/tidy": tidyHandler, "/api/followup": followupHandler, "/api/journal": journalHandler, "/api/config": configHandler, "/api/screen": screenHandler };
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "public");
-const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".webp": "image/webp", ".svg": "image/svg+xml" };
+const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".webp": "image/webp", ".svg": "image/svg+xml", ".png": "image/png", ".webmanifest": "application/manifest+json" };
 
 http.createServer(async (req, res) => {
   const url = new URL(req.url, "http://localhost");

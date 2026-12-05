@@ -54,6 +54,8 @@ main {
   position: relative; z-index: 1;
   max-width: 940px; margin: 0 auto;
   padding: 28px 16px 80px;
+  /* When opened from the home screen, keep clear of the phone's clock and home bar */
+  padding: calc(28px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(80px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));
 }
 
 /* ---------------- header ---------------- */
@@ -722,3 +724,17 @@ dialog h2 { margin: 0 0 16px; font-family: var(--serif); font-size: 19px; color:
 .guest-cta { margin-top: 26px; text-align: center; }
 .guest-cta p { margin: 0; color: #ddd6f0; line-height: 1.8; }
 .guest-cta button.primary { margin-top: 16px; }
+
+/* ---------------- language switch ---------------- */
+.lang-btn { font-family: var(--display); letter-spacing: .08em; min-width: 52px; justify-content: center; }
+.lang-btn:lang(zh-CN) { font-family: var(--serif); }
+
+/* English: Chinese-style wide letter spacing reads oddly in Latin text */
+html:lang(en) h1 { letter-spacing: .08em; padding-left: .08em; }
+html:lang(en) .tagline { letter-spacing: .04em; }
+html:lang(en) .page-title { letter-spacing: .12em; }
+html:lang(en) .reading-title { letter-spacing: .12em; }
+html:lang(en) .sec-summary .sec-head h3 { letter-spacing: .06em; }
+html:lang(en) .cd-text h2 { letter-spacing: .02em; }
+html:lang(en) .cd-m.drawn h4::before { content: "✦ Drawn"; }
+html:lang(en) .after-title { letter-spacing: .06em; }
