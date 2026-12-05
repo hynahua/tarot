@@ -49,6 +49,26 @@ body {
 }
 .star.gold { background: var(--gold-hi); box-shadow: 0 0 6px var(--gold); }
 @keyframes twinkle { 0%, 100% { opacity: .15; } 50% { opacity: .95; } }
+.star { z-index: 2; }
+/* A faint aurora drifting across the top of the sky */
+.sky::before {
+  content: ""; position: absolute; left: -30%; right: -30%; top: -8%; height: 60%; z-index: 1;
+  background:
+    radial-gradient(38% 20% at 28% 34%, rgba(70, 220, 200, .41), transparent 70%),
+    radial-gradient(34% 17% at 60% 24%, rgba(150, 110, 255, .45), transparent 70%),
+    radial-gradient(28% 14% at 82% 40%, rgba(240, 130, 210, .34), transparent 70%);
+  filter: blur(30px); transform: skewY(-12deg);
+  animation: aurora 20s ease-in-out infinite alternate;
+}
+@keyframes aurora { to { transform: skewY(-8deg) translateX(6%); } }
+/* A rose dusk glow along the bottom edge */
+.sky::after {
+  content: ""; position: absolute; inset: 0; z-index: 1;
+  background:
+    radial-gradient(130% 45% at 50% 108%, rgba(255, 160, 150, .36), rgba(200, 100, 170, .24) 40%, transparent 75%),
+    linear-gradient(180deg, transparent 45%, rgba(90, 45, 120, .3) 100%);
+}
+@media (prefers-reduced-motion: reduce) { .sky::before { animation: none; } }
 
 main {
   position: relative; z-index: 1;

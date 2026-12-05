@@ -131,12 +131,13 @@ const BACKS = {
 // Interface text. {name} placeholders are filled in by t().
 const UI = {
   zh: {
-    title: "塔罗占卜",
+    title: "听心",
+    eyebrow: "✦ ASCOLTA ✦",
     tagline: "静下心来，聆听牌的低语",
     switchLang: "EN",
     switchLangLabel: "Switch to English",
     journal: "塔罗日记",
-    gateTitle: "欢迎来到塔罗占卜",
+    gateTitle: "欢迎来到听心",
     gateSub: "登录后，每次占卜都会存进你的塔罗日记，可以写笔记、追问，换手机也能看到。",
     signInUp: "登录 / 注册",
     enterAsGuest: "游客进入",
@@ -268,12 +269,13 @@ const UI = {
     readingTitle: "牌 的 启 示",
   },
   en: {
-    title: "Tarot Reading",
+    title: "Ascolta",
+    eyebrow: "✦ TAROT ✦",
     tagline: "Be still, and listen to what the cards whisper",
     switchLang: "中文",
     switchLangLabel: "切换到中文",
     journal: "Tarot Journal",
-    gateTitle: "Welcome to Tarot Reading",
+    gateTitle: "Welcome to Ascolta",
     gateSub: "Once you sign in, every reading is saved to your tarot journal, where you can add notes and ask follow-up questions, on any device.",
     signInUp: "Sign in / Sign up",
     enterAsGuest: "Continue as guest",
