@@ -4,12 +4,14 @@
 //   DELETE { id }                → { ok: true }
 // The signed-in account (see lib/auth.js) decides whose journal is read and written.
 import { authenticate } from "../lib/auth.js";
+import { L, langOf } from "../lib/lang.js";
 import { deleteEntry, journalConfigured, listEntries, saveEntries, storageEnvNames } from "../lib/journal.js";
 
 export default async function handler(req, res) {
+  const lang = langOf(req);
   const user = await authenticate(req);
   if (!user || user.guest) {
-    res.status(401).json({ error: "请先登录" });
+    res.status(401).json({ error: L(lang, "请先登录", "Please sign in first") });
     return;
   }
   res.setHeader("Cache-Control", "no-store");
@@ -22,7 +24,7 @@ export default async function handler(req, res) {
   try {
     if (typeof body === "string") body = JSON.parse(body || "{}");
   } catch {
-    res.status(400).json({ error: "请求格式无效" });
+    res.status(400).json({ error: L(lang, "请求格式无效", "Invalid request") });
     return;
   }
   try {
@@ -35,7 +37,7 @@ export default async function handler(req, res) {
       await deleteEntry(user, body?.id);
       res.status(200).json({ ok: true });
     } else {
-      res.status(405).json({ error: "不支持的请求" });
+      res.status(405).json({ error: L(lang, "不支持的请求", "Unsupported request") });
     }
   } catch (err) {
     console.error(err);

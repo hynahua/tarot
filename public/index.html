@@ -26,7 +26,8 @@
 
   <main>
     <nav class="top-nav">
-      <button type="button" class="nav-btn" id="btn-journal" disabled><span class="ico">☾</span>塔罗日记</button>
+      <button type="button" class="nav-btn lang-btn" id="btn-lang" lang="en" aria-label="Switch to English">EN</button>
+      <button type="button" class="nav-btn" id="btn-journal" disabled><span class="ico">☾</span><span data-i18n="journal">塔罗日记</span></button>
       <div class="account" id="account" hidden></div>
     </nav>
 
@@ -44,42 +45,42 @@
         <path d="M90 72l1.3 3.4 3.4 1.3-3.4 1.3L90 81.4l-1.3-3.4-3.4-1.3 3.4-1.3z" fill="#fbe7b0" opacity=".8"/>
       </svg>
       <p class="eyebrow">✦ ARCANA ✦</p>
-      <h1>塔罗占卜</h1>
-      <p class="tagline">静下心来，聆听牌的低语</p>
+      <h1 data-i18n="title">塔罗占卜</h1>
+      <p class="tagline" data-i18n="tagline">静下心来，聆听牌的低语</p>
     </header>
 
     <!-- 0. 入口：登录 / 注册，或游客进入（只在开通账号登录后出现） -->
     <section id="step-gate" class="panel ornate gate" hidden>
-      <h2 class="gate-title">欢迎来到塔罗占卜</h2>
-      <p class="gate-sub">登录后，每次占卜都会存进你的塔罗日记，可以写笔记、追问，换手机也能看到。</p>
-      <button class="primary wide" id="btn-gate-signin"><span>登录 / 注册</span></button>
-      <button class="ghost wide" id="btn-gate-guest">游客进入</button>
-      <p class="hint center gate-note">游客可以体验一次占卜，但不会保存记录，也不能追问。</p>
+      <h2 class="gate-title" data-i18n="gateTitle">欢迎来到塔罗占卜</h2>
+      <p class="gate-sub" data-i18n="gateSub">登录后，每次占卜都会存进你的塔罗日记，可以写笔记、追问，换手机也能看到。</p>
+      <button class="primary wide" id="btn-gate-signin"><span data-i18n="signInUp">登录 / 注册</span></button>
+      <button class="ghost wide" id="btn-gate-guest" data-i18n="enterAsGuest">游客进入</button>
+      <p class="hint center gate-note" data-i18n="gateNote">游客可以体验一次占卜，但不会保存记录，也不能追问。</p>
       <p class="hint center gate-error" id="gate-error" hidden></p>
     </section>
 
     <!-- 1. 提问 -->
     <section id="step-ask" class="panel ornate">
       <div class="field">
-        <p class="field-label"><span class="num">I</span>选择主题</p>
-        <div class="chips" id="topics" role="radiogroup" aria-label="主题"></div>
+        <p class="field-label"><span class="num">I</span><span data-i18n="chooseTopic">选择主题</span></p>
+        <div class="chips" id="topics" role="radiogroup" data-i18n-aria="topicAria" aria-label="主题"></div>
       </div>
 
       <div class="field">
-        <label class="field-label" for="question"><span class="num">II</span>你想问什么？</label>
+        <label class="field-label" for="question"><span class="num">II</span><span data-i18n="askWhat">你想问什么？</span></label>
         <p class="q-guide" id="q-guide"></p>
         <textarea id="question" rows="4" maxlength="500"></textarea>
-        <div class="examples" id="examples" aria-label="示例问题"></div>
+        <div class="examples" id="examples" data-i18n-aria="examplesAria" aria-label="示例问题"></div>
       </div>
 
       <div class="field">
-        <p class="field-label"><span class="num">III</span>选择牌阵</p>
-        <div class="spread-options" id="spreads" role="radiogroup" aria-label="牌阵"></div>
+        <p class="field-label"><span class="num">III</span><span data-i18n="chooseSpread">选择牌阵</span></p>
+        <div class="spread-options" id="spreads" role="radiogroup" data-i18n-aria="spreadAria" aria-label="牌阵"></div>
       </div>
 
       <div class="field">
-        <p class="field-label"><span class="num">IV</span>卡背</p>
-        <div class="backs" id="backs" role="radiogroup" aria-label="卡背"></div>
+        <p class="field-label"><span class="num">IV</span><span data-i18n="cardBack">卡背</span></p>
+        <div class="backs" id="backs" role="radiogroup" data-i18n-aria="backAria" aria-label="卡背"></div>
         <p class="hint back-note" id="back-note"></p>
       </div>
 
@@ -95,7 +96,7 @@
       </div>
       <div class="table" id="deck"></div>
       <div class="row center">
-        <button class="ghost" id="btn-back">返回重选</button>
+        <button class="ghost" id="btn-back" data-i18n="backToChoose">返回重选</button>
       </div>
     </section>
 
@@ -105,55 +106,55 @@
       <div class="spread" id="spread"></div>
       <p class="hint center" id="flip-hint">点击卡牌，逐一翻开</p>
       <div class="row center">
-        <button class="primary" id="btn-read" disabled><span>✦ 开始解读 ✦</span></button>
+        <button class="primary" id="btn-read" disabled><span data-i18n="startReading">✦ 开始解读 ✦</span></button>
       </div>
       <div class="reading" id="reading" hidden aria-live="polite"></div>
 
       <div class="panel guest-cta" id="guest-cta" hidden>
-        <p>游客模式不会保存这次占卜，也不能追问。注册登录后，就能把占卜存进塔罗日记、写笔记和追问。</p>
-        <button class="primary" id="btn-guest-signin"><span>登录 / 注册</span></button>
+        <p data-i18n="guestCta">游客模式不会保存这次占卜，也不能追问。注册登录后，就能把占卜存进塔罗日记、写笔记和追问。</p>
+        <button class="primary" id="btn-guest-signin"><span data-i18n="signInUp">登录 / 注册</span></button>
       </div>
 
       <div class="after" id="after" hidden>
         <section class="panel fu-panel">
-          <h3 class="after-title"><span class="ico">✧</span>追问</h3>
-          <p class="hint">对这次解读还有疑问？可以接着问，AI 会结合同一组牌回答。觉得哪里看不清，也可以再抽一张补充牌。</p>
+          <h3 class="after-title"><span class="ico">✧</span><span data-i18n="followup">追问</span></h3>
+          <p class="hint" data-i18n="followupHint">对这次解读还有疑问？可以接着问，AI 会结合同一组牌回答。觉得哪里看不清，也可以再抽一张补充牌。</p>
           <div class="fu-list" id="fu-list" aria-live="polite"></div>
-          <textarea id="fu-q" rows="2" maxlength="500" placeholder="例如：第二张牌说的阻碍，具体指的是什么？"></textarea>
+          <textarea id="fu-q" rows="2" maxlength="500" data-i18n-ph="followupPh" placeholder="例如：第二张牌说的阻碍，具体指的是什么？"></textarea>
           <div class="fu-actions">
-            <label class="toggle"><input type="checkbox" id="fu-extra"><span class="track"></span>再抽一张补充牌</label>
-            <button class="primary" id="btn-fu"><span>追问</span></button>
+            <label class="toggle"><input type="checkbox" id="fu-extra"><span class="track"></span><span data-i18n="extraCard">再抽一张补充牌</span></label>
+            <button class="primary" id="btn-fu"><span data-i18n="followup">追问</span></button>
           </div>
           <p class="hint fu-left" id="fu-left"></p>
         </section>
 
         <section class="panel note-panel">
-          <h3 class="after-title"><span class="ico">✎</span>我的笔记</h3>
-          <textarea id="note" rows="4" maxlength="5000" placeholder="写下你此刻的感受、当时的处境，或者之后事情是怎么发展的……"></textarea>
-          <p class="hint" id="note-status">这次占卜已自动存进塔罗日记，笔记也会自动保存。</p>
+          <h3 class="after-title"><span class="ico">✎</span><span data-i18n="myNotes">我的笔记</span></h3>
+          <textarea id="note" rows="4" maxlength="5000" data-i18n-ph="notePh" placeholder="写下你此刻的感受、当时的处境，或者之后事情是怎么发展的……"></textarea>
+          <p class="hint" id="note-status" data-i18n="noteSaved">这次占卜已自动存进塔罗日记，笔记也会自动保存。</p>
         </section>
       </div>
 
       <div class="row center wrap">
-        <button class="ghost" id="btn-again" hidden>再占一次</button>
-        <button class="ghost" id="btn-to-journal" hidden>查看塔罗日记</button>
+        <button class="ghost" id="btn-again" hidden data-i18n="again">再占一次</button>
+        <button class="ghost" id="btn-to-journal" hidden data-i18n="viewJournal">查看塔罗日记</button>
       </div>
     </section>
 
     <!-- 4. 塔罗日记 -->
     <section id="step-journal" hidden>
-      <h2 class="page-title">塔 罗 日 记</h2>
-      <p class="who center" id="who" hidden>当前是 <b id="who-name"></b> 的日记 · <button type="button" class="link-btn" id="btn-switch">换个账号</button></p>
-      <p class="hint center">每次占卜都会自动记在这里，点开可以回看解读、继续追问或补写笔记。<br><span id="sync-status" class="sync-status">正在连接云端……</span></p>
+      <h2 class="page-title" data-i18n="journalTitle">塔 罗 日 记</h2>
+      <p class="who center" id="who" hidden><span data-i18n="whoPre">当前是 </span><b id="who-name"></b><span data-i18n="whoPost"> 的日记</span> · <button type="button" class="link-btn" id="btn-switch" data-i18n="switchAccount">换个账号</button></p>
+      <p class="hint center"><span data-i18n="journalHint">每次占卜都会自动记在这里，点开可以回看解读、继续追问或补写笔记。</span><br><span id="sync-status" class="sync-status" data-i18n="connecting">正在连接云端……</span></p>
       <div class="journal-list" id="journal-list"></div>
       <div class="row center">
-        <button class="ghost" id="btn-journal-back">返回占卜</button>
+        <button class="ghost" id="btn-journal-back" data-i18n="backToReading">返回占卜</button>
       </div>
     </section>
   </main>
 
   <dialog id="card-dialog" class="card-dialog" aria-labelledby="cd-name">
-    <button type="button" class="cd-close" id="cd-close" aria-label="关闭">✕</button>
+    <button type="button" class="cd-close" id="cd-close" data-i18n-aria="close" aria-label="关闭">✕</button>
     <div class="cd-grid">
       <div class="cd-figure">
         <img id="cd-img" alt="">
@@ -163,11 +164,11 @@
         <p class="cd-pos" id="cd-pos"></p>
         <h2 id="cd-name"></h2>
         <p class="cd-en" id="cd-en"></p>
-        <h4>牌面画面</h4>
+        <h4 data-i18n="imagery">牌面画面</h4>
         <p id="cd-imagery"></p>
         <div class="cd-meanings">
-          <div class="cd-m" id="cd-up"><h4>正位</h4><p class="kw"></p><p class="mn"></p></div>
-          <div class="cd-m" id="cd-rev"><h4>逆位</h4><p class="kw"></p><p class="mn"></p></div>
+          <div class="cd-m" id="cd-up"><h4 data-i18n="upright">正位</h4><p class="kw"></p><p class="mn"></p></div>
+          <div class="cd-m" id="cd-rev"><h4 data-i18n="reversed">逆位</h4><p class="kw"></p><p class="mn"></p></div>
         </div>
       </div>
     </div>
@@ -175,10 +176,10 @@
 
   <dialog id="pw-dialog">
     <form method="dialog" id="pw-form">
-      <h2>请输入访问密码</h2>
+      <h2 data-i18n="pwTitle">请输入访问密码</h2>
       <input type="password" id="pw-input" autocomplete="current-password" required>
-      <p class="error" id="pw-error" hidden>密码不正确，请再试一次。</p>
-      <button class="primary wide" type="submit"><span>确定</span></button>
+      <p class="error" id="pw-error" hidden data-i18n="pwWrong">密码不正确，请再试一次。</p>
+      <button class="primary wide" type="submit"><span data-i18n="ok">确定</span></button>
     </form>
   </dialog>
 
