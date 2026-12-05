@@ -5,6 +5,7 @@
 import json, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from card_imagery import IMAGERY
+from card_text_en import EN
 
 MAJOR = [
   # (slug, 中文名, English, 正位关键词, 正位含义, 逆位关键词, 逆位含义)
@@ -37,6 +38,12 @@ SUITS = {
   "cups": ("圣杯", "Cups", "水元素：情感、关系、直觉"),
   "swords": ("宝剑", "Swords", "风元素：思想、沟通、冲突与决断"),
   "pentacles": ("星币", "Pentacles", "土元素：金钱、工作、身体与物质"),
+}
+ELEMENT_EN = {
+  "wands": "Fire: action, passion, career and creativity",
+  "cups": "Water: feelings, relationships, intuition",
+  "swords": "Air: thought, communication, conflict and decisions",
+  "pentacles": "Earth: money, work, the body and material things",
 }
 RANKS = ["王牌", "二", "三", "四", "五", "六", "七", "八", "九", "十", "侍从", "骑士", "王后", "国王"]
 RANKS_EN = ["Ace", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Page", "Knight", "Queen", "King"]
@@ -129,6 +136,12 @@ assert len(cards) == 78
 for c in cards:
   c["imagery"] = IMAGERY[c["id"]]
   c["imageHd"] = c["image"].replace("cards/", "cards/hd/", 1)
+  # English text, shown when the site is switched to English
+  uk, um, rk, rm, img = EN[c["id"]]
+  c["en"] = {"upright": {"keywords": uk, "meaning": um}, "reversed": {"keywords": rk, "meaning": rm}, "imagery": img}
+  if c["arcana"] == "minor":
+    c["en"]["element"] = ELEMENT_EN[c["suit"]]
+assert set(EN) == {c["id"] for c in cards}
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 for c in cards:
   assert os.path.exists(os.path.join(root, "public", c["image"])), c["image"]
