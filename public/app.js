@@ -1,4 +1,4 @@
-// 塔罗占卜 front end: ask → shuffle & draw → flip → stream AI reading.
+// 听心 (Hush) tarot front end: ask → shuffle & draw → flip → stream AI reading.
 import * as i18n from "./i18n.js";
 import { t, cardName, cardAltName, cardSide, cardImagery } from "./i18n.js";
 
