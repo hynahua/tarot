@@ -750,3 +750,66 @@ html:lang(en) .sec-summary .sec-head h3 { letter-spacing: .06em; }
 html:lang(en) .cd-text h2 { letter-spacing: .02em; }
 html:lang(en) .cd-m.drawn h4::before { content: "✦ Drawn"; }
 html:lang(en) .after-title { letter-spacing: .06em; }
+
+/* ---------------- sound toggle ---------------- */
+.sound-btn { padding: 7px 11px; }
+.sound-btn svg { width: 18px; height: 18px; fill: none; stroke: var(--gold-hi); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.sound-btn .spk { fill: var(--gold); stroke: none; }
+.sound-btn .off { display: none; }
+.sound-btn.muted .on { display: none; }
+.sound-btn.muted .off { display: inline; }
+.sound-btn.muted svg { opacity: .65; }
+
+/* ---------------- shop door (first visit of a session) ---------------- */
+body.door-open { overflow: hidden; }
+.door {
+  position: fixed; inset: 0; z-index: 50; display: grid; place-items: center;
+  padding: calc(24px + env(safe-area-inset-top)) 24px calc(24px + env(safe-area-inset-bottom));
+  background:
+    radial-gradient(50% 40% at 50% 38%, rgba(141, 107, 255, .28), transparent 70%),
+    radial-gradient(80% 70% at 50% 50%, #17123a 0%, rgba(11, 9, 24, .97) 75%);
+  backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+  transition: opacity .8s ease, transform .8s ease;
+}
+.door[hidden] { display: none; }
+.door.leaving { opacity: 0; transform: scale(1.04); pointer-events: none; }
+.door-inner { text-align: center; max-width: 420px; }
+.door-bell { width: 64px; height: 64px; filter: drop-shadow(0 0 18px rgba(224, 187, 110, .5)); transform-origin: 50% 10%; animation: bell-sway 3.2s ease-in-out infinite; }
+@keyframes bell-sway { 0%, 100% { transform: rotate(-6deg); } 50% { transform: rotate(6deg); } }
+.door-title { margin: 6px 0 10px; font-family: var(--serif); font-size: clamp(22px, 6vw, 28px); letter-spacing: .2em; color: var(--gold-hi); }
+.door-sub { white-space: pre-line; text-wrap: balance; margin: 0 0 26px; color: #ddd6f0; font-family: var(--serif); line-height: 1.9; font-size: 15px; }
+.door .primary { padding-left: 42px; padding-right: 42px; }
+.door-quiet { display: block; margin: 18px auto 0; font-size: 14px; color: var(--muted); }
+.door-hint { margin-top: 22px; font-size: 12px; color: var(--faint); letter-spacing: .05em; }
+
+/* ---------------- calm-down ritual ---------------- */
+.calm-toggle { display: flex; justify-content: center; margin: 6px 0 -4px; font-size: 14px; color: var(--muted); }
+.calm { text-align: center; padding: 10px 0 20px; }
+.calm-tag { margin-bottom: 8px; }
+.calm-title { margin: 0; font-family: var(--serif); font-size: clamp(22px, 5.5vw, 28px); letter-spacing: .15em; color: var(--gold-hi); min-height: 1.5em; }
+.calm-sub { margin: 10px auto 0; max-width: 460px; color: #ddd6f0; font-family: var(--serif); line-height: 1.9; min-height: 3.8em; }
+.orb-wrap { position: relative; width: min(260px, 70vw); aspect-ratio: 1; margin: 18px auto 8px; display: grid; place-items: center; }
+.orb-ring { position: absolute; inset: 0; border-radius: 50%; border: 1px dashed rgba(224, 187, 110, .35); animation: spin 60s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.orb {
+  --dur: 1500ms;
+  width: 78%; aspect-ratio: 1; border-radius: 50%; display: grid; place-items: center;
+  background: radial-gradient(circle at 50% 42%, rgba(251, 231, 176, .55), rgba(141, 107, 255, .35) 55%, rgba(60, 40, 140, .15) 75%, transparent 76%);
+  box-shadow: 0 0 40px rgba(224, 187, 110, .25), inset 0 0 40px rgba(251, 231, 176, .2);
+  transform: scale(.5); opacity: .75;
+  transition: transform var(--dur) cubic-bezier(.45, 0, .55, 1), opacity var(--dur) ease, box-shadow var(--dur) ease;
+}
+.orb span { font-family: var(--serif); font-size: 22px; letter-spacing: .3em; padding-left: .3em; color: #fff8e6; text-shadow: 0 0 12px rgba(251, 231, 176, .8); }
+.orb.in { transform: scale(1); opacity: 1; box-shadow: 0 0 80px rgba(224, 187, 110, .45), inset 0 0 50px rgba(251, 231, 176, .3); }
+.orb.out { transform: scale(.5); opacity: .7; }
+.orb.ready { transform: scale(.78); opacity: 1; box-shadow: 0 0 60px rgba(224, 187, 110, .4); }
+.orb.ready span { font-size: 28px; }
+.calm-count { margin: 4px 0 0; color: var(--muted); font-size: 13px; letter-spacing: .15em; min-height: 1.75em; }
+.calm-actions { margin-top: 18px; gap: 12px; }
+.calm-actions .ghost { padding: 9px 26px; }
+@media (prefers-reduced-motion: reduce) {
+  /* No growing and shrinking: the words and counter still guide the breath. */
+  .orb, .orb.in, .orb.out, .orb.ready { transform: scale(.8); }
+}
+body.calming .site-head { display: none; }
+body.calming .calm { padding-top: 48px; }

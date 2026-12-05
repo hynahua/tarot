@@ -33,6 +33,9 @@
 
   <main>
     <nav class="top-nav">
+      <button type="button" class="nav-btn sound-btn" id="btn-sound" aria-pressed="true">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path class="spk" d="M4 9.5h3.2L12 5.5v13l-4.8-4H4z"/><path class="on" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11"/><path class="off" d="M15.5 9.5l5 5m0-5l-5 5"/></svg>
+      </button>
       <button type="button" class="nav-btn lang-btn" id="btn-lang" lang="en" aria-label="Switch to English">EN</button>
       <button type="button" class="nav-btn" id="btn-journal" disabled><span class="ico">☾</span><span data-i18n="journal">塔罗日记</span></button>
       <div class="account" id="account" hidden></div>
@@ -91,8 +94,25 @@
         <p class="hint back-note" id="back-note"></p>
       </div>
 
+      <label class="toggle calm-toggle"><input type="checkbox" id="calm-pref" checked><span class="track"></span><span data-i18n="calmToggle">洗牌前，先静下心深呼吸</span></label>
       <button class="primary wide" id="btn-shuffle"><span>开始洗牌</span></button>
       <p class="hint center ask-note" id="ask-note" hidden></p>
+    </section>
+
+    <!-- 1.5 静心：深呼吸三次，再凭感觉选牌（可跳过） -->
+    <section id="step-calm" class="calm" hidden aria-live="polite">
+      <p class="eyebrow calm-tag" data-i18n="calmTag">✦ 静 心 ✦</p>
+      <h2 class="calm-title" id="calm-title"></h2>
+      <p class="calm-sub" id="calm-sub"></p>
+      <div class="orb-wrap" aria-hidden="true">
+        <div class="orb-ring"></div>
+        <div class="orb" id="calm-orb"><span id="calm-word"></span></div>
+      </div>
+      <p class="calm-count" id="calm-count"></p>
+      <div class="row center calm-actions">
+        <button class="primary" id="btn-calm-go" hidden><span data-i18n="calmGo">我准备好了</span></button>
+        <button class="ghost" id="btn-calm-skip" data-i18n="calmSkip">跳过</button>
+      </div>
     </section>
 
     <!-- 2. 抽牌 -->
@@ -159,6 +179,25 @@
       </div>
     </section>
   </main>
+
+  <!-- 推门进入小铺：第一次点击时响起门铃（浏览器要求先点一下才能出声） -->
+  <div class="door" id="door" hidden>
+    <div class="door-inner">
+      <svg class="door-bell" viewBox="0 0 64 64" aria-hidden="true">
+        <path d="M32 6v6" stroke="url(#g-gold)" stroke-width="2" stroke-linecap="round"/>
+        <path d="M32 12c-9 0-14 7-14 16v10l-5 7h38l-5-7V28c0-9-5-16-14-16z" fill="url(#g-gold)"/>
+        <circle cx="32" cy="50" r="4" fill="#fbe7b0"/>
+      </svg>
+      <p class="eyebrow">✦ ARCANA ✦</p>
+      <h2 class="door-title" data-i18n="doorTitle">欢迎来到塔罗小铺</h2>
+      <p class="door-sub" data-i18n="doorSub">推门进来，把外面的喧嚣留在门外。
+在这里，你可以放下所有，
+让我听一听你内心的声音。</p>
+      <button class="primary" id="btn-door"><span data-i18n="doorEnter">推门进入</span></button>
+      <button class="link-btn door-quiet" id="btn-door-quiet" data-i18n="doorQuiet">静音进入</button>
+      <p class="hint door-hint" data-i18n="doorHint">戴上耳机感受更好 · 右上角随时可以关掉声音</p>
+    </div>
+  </div>
 
   <dialog id="card-dialog" class="card-dialog" aria-labelledby="cd-name">
     <button type="button" class="cd-close" id="cd-close" data-i18n-aria="close" aria-label="关闭">✕</button>
