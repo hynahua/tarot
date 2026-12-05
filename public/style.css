@@ -723,7 +723,15 @@ dialog h2 { margin: 0 0 16px; font-family: var(--serif); font-size: 19px; color:
 .j-del.armed { color: #2a0b0b; background: #ffb3b3; border-color: transparent; }
 
 @media (max-width: 600px) {
-  .top-nav { margin: -16px 0 6px; }
+  /* Phones: keep the top bar clear of the clock / Dynamic Island. iOS 26 Safari
+     draws the page under the status bar and swallows taps there, so leave at
+     least ~44px at the top even when the browser reports no safe area. */
+  main { padding-top: calc(max(env(safe-area-inset-top), 44px) + 8px); }
+  .top-nav { margin: 0 0 10px; flex-wrap: wrap; justify-content: center; gap: 6px; }
+  .top-nav .nav-btn { white-space: nowrap; font-size: 13px; letter-spacing: .03em; padding: 6px 10px; min-height: 38px; }
+  .top-nav .nav-btn .ico { display: none; }
+  .top-nav .lang-btn { min-width: 44px; }
+  .top-nav .sound-btn { padding: 6px 9px; }
   .fu-q { max-width: 95%; }
   .fu-actions button.primary { width: 100%; }
 }
