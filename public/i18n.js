@@ -132,7 +132,7 @@ const BACKS = {
 const UI = {
   zh: {
     title: "听心",
-    eyebrow: "✦ HUSH ✦",
+    eyebrow: "✦ ASCOLTA ✦",
     tagline: "静下心来，聆听牌的低语",
     switchLang: "EN",
     switchLangLabel: "Switch to English",
@@ -246,13 +246,13 @@ const UI = {
     readingTitle: "牌 的 启 示",
   },
   en: {
-    title: "Hush",
+    title: "Ascolta",
     eyebrow: "✦ TAROT ✦",
     tagline: "Be still, and listen to what the cards whisper",
     switchLang: "中文",
     switchLangLabel: "切换到中文",
     journal: "Tarot Journal",
-    gateTitle: "Welcome to Hush",
+    gateTitle: "Welcome to Ascolta",
     gateSub: "Once you sign in, every reading is saved to your tarot journal, where you can add notes and ask follow-up questions, on any device.",
     signInUp: "Sign in / Sign up",
     enterAsGuest: "Continue as guest",
