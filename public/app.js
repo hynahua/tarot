@@ -1114,7 +1114,7 @@ function askPassword(wasWrong) {
 }
 
 // ---------- structured reading renderer ----------
-// The model writes "### heading" sections: one per card, then 整体解读, then 给你的建议
+// The model writes a short opening with no heading, then "### heading" sections: one per card, then 整体解读, then 给你的建议
 // (in English: "Card 1 | …", "Overall reading", "Advice for you").
 function escapeHtml(s) {
   return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -1182,7 +1182,8 @@ function sectionShell(sec, cardIdx) {
   const h = sec.heading;
   const kind = sectionKind(h);
   if (kind === "plain") {
-    el.className = "sec";
+    // the reader's opening words before the first card
+    el.className = cardIdx === 0 ? "sec sec-intro" : "sec";
   } else if (kind === "summary") {
     el.className = "sec sec-summary";
     el.innerHTML = `<div class="sec-head"><span class="badge">✦ SUMMARY ✦</span><h3>${t("summaryTitle")}</h3></div>`;
