@@ -1227,7 +1227,7 @@ function askPassword(wasWrong) {
     $("pw-input").value = "";
     const onClose = () => {
       dlg.removeEventListener("close", onClose);
-      const v = $("pw-input").value;
+      const v = $("pw-input").value.trim();
       if (dlg.returnValue !== "cancel" && v) {
         store.set("tarot-pw", v);
         resolve(true);
