@@ -5,6 +5,7 @@
 import { buildFollowup, checkConfig, errorMessage, streamFollowup } from "../lib/reading.js";
 import { authenticate } from "../lib/auth.js";
 import { QuotaError, useQuota } from "../lib/quota.js";
+import { screenQuestion } from "../lib/guard.js";
 import { L, langOf } from "../lib/lang.js";
 
 export default async function handler(req, res) {
@@ -18,9 +19,10 @@ export default async function handler(req, res) {
     res.status(401).json({ error: L(lang, "请先登录", "Please sign in first") });
     return;
   }
-  let messages;
+  let messages, body;
   try {
-    messages = buildFollowup(typeof req.body === "string" ? JSON.parse(req.body) : req.body, lang);
+    body = typeof req.body === "string" ? JSON.parse(req.body) : req.body;
+    messages = buildFollowup(body, lang);
   } catch (err) {
     res.status(400).json({ error: err.message });
     return;
@@ -30,6 +32,12 @@ export default async function handler(req, res) {
     checkConfig();
   } catch (err) {
     res.status(500).json({ error: errorMessage(err, lang) });
+    return;
+  }
+
+  const screen = await screenQuestion(body.followup?.question, { mode: "followup", lang });
+  if (!screen.ok) {
+    res.status(422).json({ error: screen.message, blocked: screen.reason });
     return;
   }
 

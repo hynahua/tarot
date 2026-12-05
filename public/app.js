@@ -185,10 +185,25 @@ function layoutDeck() {
   });
 }
 
-function startDraw() {
+async function startDraw() {
   if (!requireSignIn()) return;
-  $("ask-note").hidden = true;
-  state.question = $("question").value.trim();
+  const note = $("ask-note");
+  note.hidden = true;
+  note.classList.remove("guard");
+  const question = $("question").value.trim();
+  const btn = $("btn-shuffle");
+  if (btn.classList.contains("checking")) return;
+  btn.classList.add("checking");
+  const verdict = await screenQuestion(question);
+  btn.classList.remove("checking");
+  if (verdict && !verdict.ok) {
+    note.textContent = verdict.message;
+    note.classList.add("guard");
+    note.hidden = false;
+    note.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    return;
+  }
+  state.question = question;
   state.tidy = tidyQuestion(state.question);
   state.picks = [];
   state.deck = shuffled(CARDS).map((card) => ({ card, reversed: randInt(2) === 1 }));
@@ -386,6 +401,24 @@ function openCardInfo({ card, reversed }, label) {
   dlg.showModal();
   dlg.querySelector(".cd-text").scrollTop = 0;
   dlg.scrollTop = 0;
+}
+
+// ---------- question guardrail ----------
+// Asks the server whether the question is fit for a reading (illegal, sexual or
+// meaningless questions are turned away with a message). Returns null when the
+// check can't run; the server checks again before reading, so that's safe.
+async function screenQuestion(question) {
+  if (!question) return null;
+  try {
+    const res = await fetch("/api/screen", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...(await authHeaders()) },
+      body: JSON.stringify({ question }),
+    });
+    return res.ok ? await res.json() : null;
+  } catch {
+    return null;
+  }
 }
 
 // ---------- tidy the (often voice-typed) question ----------
@@ -1029,6 +1062,7 @@ function requireSignIn() {
   if (auth.mode !== "clerk" || auth.clerk?.user || isGuest()) return true;
   const note = $("ask-note");
   note.hidden = false;
+  note.classList.remove("guard");
   note.textContent = auth.failed ? t("authFailRefresh")
     : auth.clerk ? t("signInToStart") : t("authStillLoading");
   auth.clerk?.openSignIn();
