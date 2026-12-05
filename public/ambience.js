@@ -48,9 +48,16 @@ function setup() {
 
   // Pause everything while the app is in the background (phone locked, tab switched).
   document.addEventListener("visibilitychange", () => {
-    if (document.hidden) ctx.suspend();
-    else if (enabled) ctx.resume();
+    if (document.hidden) { ctx.suspend(); keepAlive(false); }
+    else if (enabled) { ctx.resume().catch(() => {}); keepAlive(true); }
   });
+  // Phones may refuse resume() outside a tap (and iOS "interrupts" audio after a
+  // call or another app), so any later tap brings the sound back.
+  for (const ev of ["touchend", "click"]) {
+    document.addEventListener(ev, () => {
+      if (enabled && ctx.state !== "running") { ctx.resume().catch(() => {}); keepAlive(true); }
+    }, { capture: true, passive: true });
+  }
   return ctx;
 }
 
@@ -93,7 +100,40 @@ function chimeNote(at, f, vol, dest = sfxBus, len = 1.8) {
 }
 
 const now = () => ctx.currentTime + 0.01;
-const ready = () => ctx && enabled && ctx.state === "running";
+// Sounds may be scheduled while the context is still waking up from a tap
+// (resume() is asynchronous on phones); they play as soon as it runs.
+const ready = () => ctx && enabled && ctx.state !== "closed";
+
+// ---------- iPhone silent switch ----------
+// iOS treats Web Audio as "ambient" sound, which the ring/silent switch mutes, so
+// most iPhones heard nothing. Marking the page as media playback fixes that:
+// navigator.audioSession on iOS 17+, and on older iOS a silent looping <audio>
+// element started in the same tap. The site's own mute button still works.
+let silentEl = null;
+function silentWavUrl() {
+  const rate = 8000, n = rate / 2; // half a second of silence
+  const b = new DataView(new ArrayBuffer(44 + n));
+  const str = (o, t) => [...t].forEach((c, i) => b.setUint8(o + i, c.charCodeAt(0)));
+  str(0, "RIFF"); b.setUint32(4, 36 + n, true); str(8, "WAVE"); str(12, "fmt ");
+  b.setUint32(16, 16, true); b.setUint16(20, 1, true); b.setUint16(22, 1, true);
+  b.setUint32(24, rate, true); b.setUint32(28, rate, true); b.setUint16(32, 1, true); b.setUint16(34, 8, true);
+  str(36, "data"); b.setUint32(40, n, true);
+  for (let i = 0; i < n; i++) b.setUint8(44 + i, 128);
+  return URL.createObjectURL(new Blob([b], { type: "audio/wav" }));
+}
+const isIOS = () => /iP(hone|od|ad)/.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform));
+function keepAlive(on) {
+  try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch {}
+  if (!isIOS() || navigator.audioSession) return;
+  if (on) {
+    if (!silentEl) {
+      silentEl = new Audio(silentWavUrl());
+      silentEl.loop = true;
+      silentEl.setAttribute("playsinline", "");
+    }
+    silentEl.play().catch(() => {});
+  } else silentEl?.pause();
+}
 
 // ---------- public sounds ----------
 
@@ -154,7 +194,7 @@ const CHORD_SECONDS = 14;
 function padChord(freqs, at, len) {
   const filt = ctx.createBiquadFilter();
   filt.type = "lowpass";
-  filt.frequency.value = 700;
+  filt.frequency.value = 1100; // phone speakers lose most of the pad below this
   filt.Q.value = 0.3;
   const g = ctx.createGain();
   g.gain.setValueAtTime(0.0001, at);
@@ -189,7 +229,7 @@ function startMusic() {
     }
     while (nextNote < horizon) {
       const f = MELODY[Math.floor(Math.random() * MELODY.length)];
-      chimeNote(nextNote, f, 0.035 + Math.random() * 0.02, musicBus, 2.6);
+      chimeNote(nextNote, f, 0.05 + Math.random() * 0.025, musicBus, 2.6);
       if (Math.random() < 0.3) chimeNote(nextNote + 0.35, MELODY[Math.floor(Math.random() * MELODY.length)], 0.025, musicBus, 2.6);
       nextNote += 2.2 + Math.random() * 4;
     }
@@ -208,7 +248,8 @@ function startMusic() {
 export function unlock({ quiet = false, bell = true } = {}) {
   if (quiet) setSound(false);
   if (!setup()) return;
-  ctx.resume?.();
+  if (enabled) keepAlive(true);
+  try { ctx.resume()?.catch?.(() => {}); } catch {}
   // iOS needs a sound started inside the tap itself; a silent blip does it.
   partial(master, 440, ctx.currentTime, 0.0001, 0.01);
   if (enabled) { if (bell) doorBell(); startMusic(); }
@@ -222,7 +263,8 @@ export function setSound(on) {
   master.gain.cancelScheduledValues(t);
   master.gain.setValueAtTime(master.gain.value, t);
   master.gain.linearRampToValueAtTime(enabled ? 1 : 0, t + 0.4);
-  if (enabled) { ctx.resume(); startMusic(); }
+  keepAlive(enabled);
+  if (enabled) { ctx.resume().catch(() => {}); startMusic(); }
 }
 
 // ---------- vibration ----------
@@ -231,7 +273,7 @@ export function setSound(on) {
 let iosSwitch = null;
 export function haptic(pattern = 12) {
   if (navigator.vibrate) { try { navigator.vibrate(pattern); } catch {} return; }
-  if (!/iP(hone|od|ad)/.test(navigator.userAgent) && !(navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform))) return;
+  if (!isIOS()) return;
   if (!iosSwitch) {
     iosSwitch = document.createElement("label");
     iosSwitch.setAttribute("aria-hidden", "true");
