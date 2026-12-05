@@ -82,6 +82,8 @@ if (checkPassword("anything")) problems.push("线上没设密码时，接口竟�
 const testPassword = "test-pass"; // a throwaway value only for this check
 process.env.APP_PASSWORD = testPassword;
 if (checkPassword("wrong") || !checkPassword(testPassword)) problems.push("密码检查不正确");
+process.env.APP_PASSWORD = `${testPassword}\n`; // pasted with a trailing line break
+if (!checkPassword(` ${testPassword} `)) problems.push("密码前后多了空格或换行就对不上");
 ok("密码保护正常");
 
 // 5. The site actually starts and serves the page.
