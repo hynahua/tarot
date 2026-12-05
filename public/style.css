@@ -841,3 +841,5 @@ body.door-open { overflow: hidden; }
 }
 body.calming .site-head { display: none; }
 body.calming .calm { padding-top: 48px; }
+.tr-note { margin: 0 0 12px; }
+.tr-note.warn { color: #e8b3a0; }

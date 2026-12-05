@@ -433,7 +433,8 @@ function initAmbience() {
 
 // ---------- step 3: reveal ----------
 function startReveal(restored = false) {
-  if (!restored) state.entry = null;
+  if (!restored) { state.entry = null; state.doc = null; }
+  stopTranslating();
   const spread = SPREADS[state.spread];
   state.tidiedShown = null;
   renderSummary();
@@ -618,6 +619,7 @@ async function requestReading() {
     cards: state.picks.map((p) => ({ id: p.card.id, reversed: p.reversed })),
   });
 
+  const askedIn = i18n.lang;
   const res = await apiPost("/api/reading", body);
   if (res.cancelled) {
     out.hidden = true;
@@ -628,22 +630,25 @@ async function requestReading() {
 
   btn.hidden = true;
   $("flip-hint").hidden = true;
-  const text = await readStream(res, (s) => renderReading(out, s, true));
+  state.readingInFlight = true;
+  const text = await readStream(res, (s) => renderReading(out, s, true)).finally(() => (state.readingInFlight = false));
   renderReading(out, text, false);
+  state.doc = { reading: text, lang: askedIn, translations: {} };
   $("btn-again").hidden = false;
   $("btn-to-journal").hidden = isGuest();
   if (isGuest()) {
     $("guest-cta").hidden = false;
   } else if (out._secs?.some((sec) => sec.heading)) {
-    await saveNewEntry(text);
+    await saveNewEntry(state.doc);
     showAfter();
   }
+  ensureLang(); // the language may have been switched while the reading was written
 }
 
 // POSTs JSON with the caller's credentials. On 401 it asks the user to sign
 // in (Clerk) or for the password (before Clerk is set up), retrying after a
 // password. Resolves to the Response, { cancelled: true }, or { error: message }.
-async function apiPost(url, body) {
+async function apiPost(url, body, signal) {
   for (;;) {
     let res;
     try {
@@ -651,6 +656,7 @@ async function apiPost(url, body) {
         method: "POST",
         headers: { "Content-Type": "application/json", ...(await authHeaders()) },
         body,
+        signal,
       });
     } catch {
       return { error: t("netFail") };
@@ -763,6 +769,8 @@ function setUser(id) {
   if (id) store.set("tarot-user", id); else store.remove("tarot-user");
   if (state.entry) {
     state.entry = null;
+    state.doc = null;
+    stopTranslating();
     if (!$("step-reveal").hidden) showStep("step-ask");
   }
   showWho();
@@ -850,7 +858,7 @@ function cacheEntry(entry) {
   return saveJournal(list.slice(0, MAX_ENTRIES));
 }
 
-async function saveNewEntry(reading) {
+async function saveNewEntry(doc) {
   const tidied = await state.tidy;
   // learn whose journal this goes into (the password may have just changed)
   if (!sync.user || sync.seen !== authIdentity()) await syncJournal();
@@ -862,11 +870,13 @@ async function saveNewEntry(reading) {
     question: state.question,
     tidied: tidied && tidied !== state.question ? tidied : null,
     cards: state.picks.map((p) => ({ id: p.card.id, reversed: p.reversed })),
-    reading,
-    lang: i18n.lang,
+    reading: doc.reading,
+    lang: doc.lang, // the language it was written in
+    translations: doc.translations,
     followups: [],
     note: "",
   };
+  state.doc = state.entry;
   if (!persistEntry()) $("note-status").textContent = t("storageFull");
 }
 
@@ -952,10 +962,12 @@ function openEntry({ _pending, ...entry }) {
   $("flip-hint").hidden = true;
   const out = $("reading");
   out.hidden = false;
-  renderReading(out, entry.reading, false);
+  state.doc = entry;
+  renderReading(out, shownText(entry, "reading"), false);
   $("btn-again").hidden = false;
   $("btn-to-journal").hidden = false;
   showAfter();
+  ensureLang();
 }
 
 // ---------- after the reading: follow-ups + notes ----------
@@ -973,7 +985,7 @@ function renderFollowups() {
   $("fu-list").innerHTML = "";
   (state.entry?.followups ?? []).forEach((f, i) => {
     const item = followupShell(f, i);
-    item.body.innerHTML = blocksToHtml(f.answer.split("\n"));
+    item.body.innerHTML = blocksToHtml(shownText(f, "answer").split("\n"));
   });
 }
 
@@ -1015,7 +1027,7 @@ async function askFollowup() {
     extra = { id: card.id, reversed: randInt(2) === 1 };
     new Image().src = card.imageHd;
   }
-  const f = { question, extra, answer: "" };
+  const f = { question, extra, answer: "", lang: i18n.lang, translations: {} };
   state.pendingFu = f;
   const i = e.followups.length;
   const item = followupShell(f, i);
@@ -1058,6 +1070,106 @@ async function askFollowup() {
     persistEntry();
   }
   updateFollowupLeft();
+  ensureLang();
+}
+
+// ---------- the reading in the chosen language ----------
+// A reading (and each follow-up answer) is written in the language that was on
+// when it was asked. After a switch it is shown translated by the AI; the
+// translation is kept with it (in the journal for saved readings), so switching
+// back and forth is instant and is only paid for once.
+function guessLang(text) {
+  const cjk = (text.match(/[\u3400-\u9fff]/g) || []).length;
+  const words = (text.match(/[A-Za-z]+/g) || []).length;
+  return cjk >= words ? "zh" : "en";
+}
+// item is a reading ({ reading, lang, translations }) or a follow-up ({ answer, … }).
+const writtenIn = (item, field) => item.lang ?? guessLang(item[field] ?? "");
+const hasText = (item, field, lang) => writtenIn(item, field) === lang || Boolean(item.translations?.[lang]);
+function shownText(item, field) {
+  if (writtenIn(item, field) === i18n.lang) return item[field];
+  return item.translations?.[i18n.lang] || item[field];
+}
+
+let translating = null; // AbortController of the translation in progress
+function stopTranslating() {
+  if (translating) {
+    translating.abort();
+    $("reading")._streaming = false; // a half-shown translation is redrawn by the caller
+  }
+  translating = null;
+  trNote(null);
+}
+
+// A one-line note above the reading while it is being translated (or if that failed).
+function trNote(text, warn = false) {
+  let el = $("tr-note");
+  if (!el) {
+    el = document.createElement("p");
+    el.id = "tr-note";
+    el.className = "hint center tr-note";
+    $("reading").before(el);
+  }
+  el.hidden = !text;
+  el.textContent = text ?? "";
+  el.classList.toggle("warn", warn);
+}
+
+// Streams a translation of `text` into `lang`. Resolves to the text, or null.
+async function translate(text, lang, cards, signal, onText) {
+  const res = await apiPost("/api/translate", JSON.stringify({ text, to: lang, cards, spread: state.spread }), signal);
+  if (res.cancelled || res.error) return { error: res.error };
+  try {
+    const out = (await readStream(res, onText)).trim();
+    return out && !out.includes("⚠️") ? { text: out } : { error: out.slice(out.indexOf("⚠️") + 2).trim() };
+  } catch {
+    return { error: null }; // aborted or the connection dropped
+  }
+}
+
+// Makes sure the reading and follow-ups on screen are in the chosen language,
+// translating whatever isn't yet.
+async function ensureLang() {
+  stopTranslating();
+  const doc = state.doc;
+  const out = $("reading");
+  if (!doc || state.readingInFlight || state.pendingFu || $("step-reveal").hidden) return;
+  const lang = i18n.lang;
+  const ctl = (translating = new AbortController());
+  const cards = state.picks.map((p) => p.card.id);
+  let changed = false;
+  const fail = (error) => {
+    if (!ctl.signal.aborted) trNote(t("translateFail", { err: error || t("netFailShort") }), true);
+  };
+
+  if (!hasText(doc, "reading", lang)) {
+    trNote(t("translating"));
+    out._secs = null;
+    const r = await translate(doc.reading, lang, cards, ctl.signal, (s) => renderReading(out, s, true));
+    if (ctl.signal.aborted) return;
+    if (!r.text) { out._secs = null; renderReading(out, doc.reading, false); return fail(r.error); }
+    (doc.translations ??= {})[lang] = r.text;
+    changed = true;
+    renderReading(out, r.text, false);
+  }
+  const fus = doc.followups ?? [];
+  for (let i = 0; i < fus.length; i++) {
+    const f = fus[i];
+    if (hasText(f, "answer", lang)) continue;
+    trNote(t("translating"));
+    const body = $("fu-list").children[i]?.querySelector(".fu-body");
+    const r = await translate(f.answer, lang, f.extra ? [...cards, f.extra.id] : cards, ctl.signal, (s) => {
+      if (body) body.innerHTML = blocksToHtml(s.split("\n"));
+    });
+    if (ctl.signal.aborted) return;
+    if (!r.text) { if (body) body.innerHTML = blocksToHtml(f.answer.split("\n")); return fail(r.error); }
+    (f.translations ??= {})[lang] = r.text;
+    changed = true;
+    if (body) body.innerHTML = blocksToHtml(r.text.split("\n"));
+  }
+  if (changed && doc === state.entry) persistEntry();
+  translating = null;
+  trNote(null);
 }
 
 let noteTimer;
@@ -1394,6 +1506,7 @@ function switchLang() {
   if (!$("step-draw").hidden && !$("deck").classList.contains("shuffling")) updateDrawHint(SPREADS[state.spread].positions.length);
   else if (!$("step-draw").hidden) $("draw-hint").textContent = t("shuffling");
   // reveal step: labels, card names, the reading's section titles and follow-ups
+  stopTranslating();
   if (state.picks.length && $("summary").childElementCount) {
     renderSummary();
     [...$("spread").children].forEach((slot, i) => {
@@ -1404,9 +1517,10 @@ function switchLang() {
     const out = $("reading");
     if (out._secs) {
       out._secs = null; // rebuilt in the new language (now, or with the next streamed chunk)
-      if (!out._streaming) renderReading(out, out._text, false);
+      if (!out._streaming) renderReading(out, state.doc ? shownText(state.doc, "reading") : out._text, false);
     }
     if (state.entry && !state.pendingFu) { renderFollowups(); updateFollowupLeft(); }
+    ensureLang();
   }
   // journal
   if (!$("step-journal").hidden) renderJournal();

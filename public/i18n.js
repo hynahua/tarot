@@ -267,6 +267,8 @@ const UI = {
     adviceTitle: "给你的建议",
     zoomCard: "放大查看{name}",
     readingTitle: "牌 的 启 示",
+    translating: "正在把这次解读翻译成中文……",
+    translateFail: "暂时没能翻译（{err}），先显示原文。",
   },
   en: {
     title: "Ascolta",
@@ -405,6 +407,8 @@ const UI = {
     adviceTitle: "Advice for you",
     zoomCard: "Zoom in on {name}",
     readingTitle: "What the cards reveal",
+    translating: "Translating this reading into English…",
+    translateFail: "Couldn't translate it right now ({err}), so here is the original.",
   },
 };
 
