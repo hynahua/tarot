@@ -1,6 +1,7 @@
 // 塔罗占卜 front end: ask → shuffle & draw → flip → stream AI reading.
 import * as i18n from "./i18n.js";
 import { t, cardName, cardAltName, cardSide, cardImagery } from "./i18n.js";
+import * as amb from "./ambience.js";
 
 // Topic, spread, guide and card-back text in the current language (see i18n.js).
 let TOPICS, SPREADS, TOPIC_GUIDE, BACKS;
@@ -173,7 +174,9 @@ function updateExamples() {
 }
 
 function showStep(id) {
-  for (const s of ["step-gate", "step-ask", "step-draw", "step-reveal", "step-journal"]) $(s).hidden = s !== id;
+  if (id !== "step-calm") calm?.cancel();
+  for (const s of ["step-gate", "step-ask", "step-calm", "step-draw", "step-reveal", "step-journal"]) $(s).hidden = s !== id;
+  document.body.classList.toggle("calming", id === "step-calm"); // hide the big header so the breathing orb fits on a phone
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
@@ -228,9 +231,10 @@ async function startDraw() {
   }
   state.question = question;
   state.tidy = tidyQuestion(state.question);
+  const need = SPREADS[state.spread].positions.length;
+  if ($("calm-pref").checked && !(await runCalm(question, need))) return;
   state.picks = [];
   state.deck = shuffled(CARDS).map((card) => ({ card, reversed: randInt(2) === 1 }));
-  const need = SPREADS[state.spread].positions.length;
 
   const table = $("deck");
   table.innerHTML = "";
@@ -291,6 +295,8 @@ function pick(entry, btn) {
     if (state.preview) state.preview.btn.classList.remove("preview");
     state.preview = { entry, btn };
     btn.classList.add("preview");
+    amb.sfx("lift");
+    amb.haptic(8);
     updateDrawHint(need);
     return;
   }
@@ -299,11 +305,130 @@ function pick(entry, btn) {
   state.picks.push(entry);
   new Image().src = entry.card.imageHd; // warm the sharp version before the flip
   btn.classList.add("taken");
+  amb.sfx(state.picks.length === need ? "ready" : "pick");
+  amb.haptic(state.picks.length === need ? [20, 80, 30] : 18);
   const slot = $("tray").children[state.picks.length - 1];
   slot.classList.add("filled");
   slot.innerHTML = '<span class="back"></span>';
   updateDrawHint(need);
   if (state.picks.length === need) setTimeout(startReveal, 700);
+}
+
+// ---------- step 1.5: calm down before picking ----------
+// Settle, breathe three times with the glowing orb, then "don't overthink it".
+// Skippable, and can be turned off with the toggle above the shuffle button.
+const CALM_KEY = "tarot-calm";
+const IN_MS = 4000, OUT_MS = 5000;
+let calm = null; // { phase, n, need, q, cancel }
+
+function renderCalm() {
+  if (!calm) return;
+  const { phase, n, need, q } = calm;
+  const title = $("calm-title"), sub = $("calm-sub"), word = $("calm-word"), count = $("calm-count");
+  if (phase === "intro") {
+    title.textContent = t("calmIntro");
+    sub.textContent = q ? t("calmIntroQ", { q }) : t("calmIntroSub");
+    word.textContent = "";
+    count.textContent = "";
+  } else if (phase === "in" || phase === "out") {
+    title.textContent = t("breatheTitle");
+    sub.textContent = t(phase === "in" ? "breatheInSub" : "breatheOutSub");
+    word.textContent = t(phase === "in" ? "breatheIn" : "breatheOut");
+    count.textContent = t("breathCount", { n });
+  } else {
+    title.textContent = t("calmReady");
+    sub.textContent = need === 1 ? t("calmReadySub1") : t("calmReadySub", { need });
+    word.textContent = "✦";
+    count.textContent = "";
+  }
+}
+
+// Resolves true when the visitor is ready (or skips), false if they leave the step.
+function runCalm(question, need) {
+  calm?.cancel();
+  return new Promise((resolve) => {
+    const orb = $("calm-orb");
+    const timers = [];
+    const at = (ms, fn) => timers.push(setTimeout(fn, ms));
+    const setPhase = (phase, n = 0) => {
+      calm.phase = phase; calm.n = n;
+      orb.className = `orb ${phase}`;
+      orb.style.setProperty("--dur", `${phase === "in" ? IN_MS : phase === "out" ? OUT_MS : 1500}ms`);
+      renderCalm();
+    };
+    const end = (ok) => {
+      if (!calm || calm.resolve !== resolve) return;
+      timers.forEach(clearTimeout);
+      calm = null;
+      $("btn-calm-go").onclick = $("btn-calm-skip").onclick = null;
+      resolve(ok);
+    };
+    calm = { phase: "intro", n: 0, need, q: question, resolve, cancel: () => end(false) };
+    $("btn-calm-go").hidden = true;
+    $("btn-calm-go").onclick = () => end(true);
+    $("btn-calm-skip").onclick = () => end(true);
+    setPhase("intro");
+    showStep("step-calm");
+
+    let ms = question ? 5000 : 3500;
+    for (let n = 1; n <= 3; n++) {
+      at(ms, () => { setPhase("in", n); amb.breath("in", IN_MS / 1000); amb.haptic(10); });
+      ms += IN_MS;
+      at(ms, () => { setPhase("out", n); amb.breath("out", OUT_MS / 1000); });
+      ms += OUT_MS;
+    }
+    at(ms, () => {
+      setPhase("ready");
+      $("btn-calm-go").hidden = false;
+      $("btn-calm-skip").hidden = true;
+      amb.haptic([15, 60, 15]);
+    });
+  }).finally(() => { $("btn-calm-skip").hidden = false; });
+}
+
+// ---------- shop door, sound and vibration ----------
+const ENTERED_KEY = "tarot-entered"; // per visit (sessionStorage)
+
+function renderSoundBtn() {
+  const on = amb.soundOn();
+  const b = $("btn-sound");
+  b.classList.toggle("muted", !on);
+  b.setAttribute("aria-pressed", String(on));
+  b.setAttribute("aria-label", t(on ? "soundOnLabel" : "soundOff"));
+  b.title = t(on ? "soundOnLabel" : "soundOff");
+}
+
+function initAmbience() {
+  $("calm-pref").checked = store.get(CALM_KEY) !== "off";
+  $("calm-pref").onchange = (e) => store.set(CALM_KEY, e.target.checked ? "on" : "off");
+  renderSoundBtn();
+  $("btn-sound").onclick = () => {
+    amb.setSound(!amb.soundOn());
+    renderSoundBtn();
+    amb.haptic(10);
+  };
+  let entered = false;
+  try { entered = sessionStorage.getItem(ENTERED_KEY) === "1"; } catch {}
+  if (entered) {
+    // Already inside this visit: start the music quietly on the first tap, no bell.
+    document.addEventListener("pointerdown", () => amb.unlock({ bell: false }), { once: true, capture: true });
+    return;
+  }
+  const door = $("door");
+  door.hidden = false;
+  document.body.classList.add("door-open");
+  const enter = (quiet) => {
+    amb.unlock({ quiet });
+    amb.haptic(quiet ? 10 : [12, 70, 12, 70, 8]);
+    renderSoundBtn();
+    try { sessionStorage.setItem(ENTERED_KEY, "1"); } catch {}
+    door.classList.add("leaving");
+    document.body.classList.remove("door-open");
+    setTimeout(() => (door.hidden = true), 900);
+  };
+  $("btn-door").onclick = () => enter(false);
+  $("btn-door-quiet").onclick = () => enter(true);
+  $("btn-door").focus();
 }
 
 // ---------- step 3: reveal ----------
@@ -339,6 +464,8 @@ function startReveal(restored = false) {
       flipBtn.classList.add("open");
       slot.classList.add("open");
       entry.open = true;
+      amb.sfx("flip");
+      amb.haptic(12);
       showCardName(slot, entry);
       const allOpen = state.picks.every((p) => p.open);
       $("btn-read").disabled = !allOpen;
@@ -1248,6 +1375,7 @@ function applyStaticText() {
   btn.lang = i18n.lang === "en" ? "zh-CN" : "en";
   btn.setAttribute("aria-label", t("switchLangLabel"));
   btn.title = t("switchLangLabel");
+  renderSoundBtn();
 }
 
 // Switches the whole page to the other language without losing where the user is.
@@ -1283,12 +1411,14 @@ function switchLang() {
   if (!$("step-journal").hidden) renderJournal();
   if (sync.status) setSyncStatus(...sync.status);
   showWho();
+  renderCalm();
 }
 
 // ---------- init ----------
 async function init() {
   const authReady = initAuth();
   makeStars();
+  initAmbience();
   applyStaticText();
   $("btn-lang").onclick = switchLang;
   bindOptions();

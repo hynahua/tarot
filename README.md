@@ -21,6 +21,7 @@
 | `lib/auth.js` | 登录：配置了 Clerk 就用账号登录，否则用访问密码 |
 | `lib/quota.js` | 每人每天的免费次数和全站每日上限 |
 | `api/config.js` | 告诉网页该用哪种登录方式 |
+| `public/ambience.js` | 小铺氛围：进门铃声、背景音乐、选牌和翻牌的音效、手机震动。所有声音都由代码用 Web Audio 实时合成，没有音频文件，也就没有第三方版权，随本仓库代码一起使用 |
 | `public/vendor/clerk-zh-CN.js` | Clerk 登录界面的中文（来自 `@clerk/localizations`，MIT） |
 
 ## 发布到 Vercel
