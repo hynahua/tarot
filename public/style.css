@@ -438,6 +438,7 @@ html[data-back]:not([data-back="classic"]) .deck-card.preview .back {
 .sec p { margin: 0 0 12px; color: #ddd6f0; font-size: 15.5px; line-height: 1.9; }
 .sec p:last-child { margin-bottom: 0; }
 .sec strong { color: var(--gold-hi); font-weight: 600; }
+.sec-intro p { font-family: var(--serif); font-size: 17px; color: var(--gold-hi); line-height: 1.85; }
 
 /* summary: stands out */
 .sec-summary {
