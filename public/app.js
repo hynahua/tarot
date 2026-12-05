@@ -83,9 +83,32 @@ function renderTopicsAndSpreads() {
   ).join("");
   $("spreads").innerHTML = Object.entries(SPREADS).map(([k, s]) => {
     const n = s.positions.length;
-    const mini = `<span class="mini${n > 3 ? " celtic" : ""}">${"<i></i>".repeat(n > 3 ? 8 : n)}</span>`;
-    return `<button type="button" class="spread-opt" role="radio" data-key="${k}" aria-checked="${k === state.spread}">${mini}<b>${s.name}</b><small>${n === 1 ? t("cardsCountOne") : t("cardsCount", { n })} · ${s.desc}</small></button>`;
+    return `<button type="button" class="spread-opt" role="radio" data-key="${k}" aria-checked="${k === state.spread}">${spreadIcon(k)}<b>${s.name}</b><small>${n === 1 ? t("cardsCountOne") : t("cardsCount", { n })} · ${s.desc}</small></button>`;
   }).join("");
+}
+
+// Spread picker icons. One, three and three cards are small gilded cards drawn in
+// SVG (gradients live in the hidden <svg> at the top of index.html); the Celtic
+// Cross is a fan of ten real card backs, so it follows the chosen back.
+function miniCard(x, y, w, h) {
+  const cx = x + w / 2, cy = y + h / 2, st = w * 0.44;
+  return `<rect class="c" x="${x}" y="${y}" width="${w}" height="${h}" rx="1.6"/>` +
+    `<rect class="ci" x="${x + 1.6}" y="${y + 1.6}" width="${w - 3.2}" height="${h - 3.2}" rx=".8"/>` +
+    `<use href="#sg-star" class="cs" x="${cx - st / 2}" y="${cy - st / 2}" width="${st}" height="${st}"/>`;
+}
+const SPREAD_ICON = {
+  single: () => `<circle cx="30" cy="24" r="20" fill="url(#sg-glow)"/>` + miniCard(22, 9, 16, 28),
+  timeline: () => miniCard(6, 12, 13, 22) + miniCard(23.5, 12, 13, 22) + miniCard(41, 12, 13, 22) +
+    `<path class="ln" d="M8 40H52M48 37.5L52 40L48 42.5"/>`,
+  advice: () => miniCard(5, 15, 13, 22) + miniCard(23.5, 6, 13, 22) + miniCard(42, 15, 13, 22) +
+    `<use href="#sg-star" class="cs" x="19" y="40" width="4" height="4"/><use href="#sg-star" class="cs" x="28" y="42" width="4" height="4"/><use href="#sg-star" class="cs" x="37" y="40" width="4" height="4"/>`,
+};
+function spreadIcon(key) {
+  if (SPREAD_ICON[key]) return `<svg class="s-ico" viewBox="0 0 60 48" aria-hidden="true">${SPREAD_ICON[key]()}</svg>`;
+  const n = SPREADS[key].positions.length, max = 42;
+  const fan = Array.from({ length: n }, (_, i) =>
+    `<span class="fc" style="--a:${(n === 1 ? 0 : -max + (2 * max * i) / (n - 1)).toFixed(1)}deg"><span class="back"></span></span>`).join("");
+  return `<span class="s-ico fan" aria-hidden="true">${fan}</span>`;
 }
 
 // Listeners are bound once; the option buttons are re-rendered when the language changes.

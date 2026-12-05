@@ -158,10 +158,19 @@ textarea:focus, input:focus { outline: none; border-color: var(--gold); box-shad
   display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; align-items: center;
 }
 .spread-opt:hover { border-color: var(--gold); }
-.spread-opt .mini { grid-row: span 2; display: flex; gap: 3px; align-items: flex-end; height: 30px; }
-.spread-opt .mini i { display: block; width: 10px; height: 17px; border-radius: 2px; border: 1px solid var(--gold); background: rgba(141,107,255,.35); }
-.spread-opt .mini.celtic { display: grid; grid-template-columns: repeat(4, 7px); gap: 2px; height: auto; }
-.spread-opt .mini.celtic i { width: 7px; height: 11px; }
+.spread-opt .s-ico { grid-row: span 2; display: block; width: 60px; height: 48px; }
+.spread-opt svg.s-ico .c { fill: url(#sg-violet); stroke: url(#sg-gold); stroke-width: 1.1; }
+.spread-opt svg.s-ico .ci { fill: none; stroke: rgba(224,187,110,.45); stroke-width: .5; }
+.spread-opt svg.s-ico .cs { fill: var(--gold); opacity: .8; }
+.spread-opt svg.s-ico .ln { fill: none; stroke: url(#sg-gold); stroke-width: 1; stroke-linecap: round; opacity: .7; }
+/* Celtic Cross: a fan of ten card backs */
+.spread-opt .s-ico.fan { position: relative; width: 66px; height: 52px; }
+.spread-opt .s-ico.fan .fc {
+  position: absolute; left: 50%; bottom: 8px; width: 15px; margin-left: -7.5px; aspect-ratio: 300 / 527;
+  transform-origin: 50% calc(100% + 16px); transform: rotate(var(--a));
+  border-radius: 3px; overflow: hidden; box-shadow: 0 0 0 1px rgba(224,187,110,.75), 0 2px 6px rgba(0,0,0,.5);
+}
+.spread-opt .s-ico.fan .back { position: absolute; inset: 0; border-radius: 3px; }
 .spread-opt b { font-family: var(--serif); font-weight: 600; font-size: 15px; }
 .spread-opt small { color: var(--muted); font-size: 12px; line-height: 1.4; }
 .spread-opt[aria-checked=true] {
@@ -169,7 +178,11 @@ textarea:focus, input:focus { outline: none; border-color: var(--gold); box-shad
   background: linear-gradient(135deg, rgba(224,187,110,.18), rgba(141,107,255,.12));
   box-shadow: 0 0 0 1px var(--gold) inset, 0 6px 24px rgba(224, 187, 110, .18);
 }
-.spread-opt[aria-checked=true] .mini i { background: var(--gold-grad); }
+.spread-opt[aria-checked=true] svg.s-ico .c { fill: url(#sg-gold); stroke: var(--gold-hi); }
+.spread-opt[aria-checked=true] svg.s-ico .ci { stroke: rgba(80,50,10,.5); }
+.spread-opt[aria-checked=true] svg.s-ico .cs { fill: #6b4a14; }
+.spread-opt[aria-checked=true] .s-ico { filter: drop-shadow(0 0 6px rgba(224,187,110,.55)); }
+.spread-opt[aria-checked=true] .s-ico.fan .fc { box-shadow: 0 0 0 1.5px var(--gold-hi), 0 0 10px rgba(224,187,110,.6); }
 
 /* buttons */
 button.primary, button.ghost {
@@ -550,10 +563,8 @@ dialog h2 { margin: 0 0 16px; font-family: var(--serif); font-size: 19px; color:
   .emblem { width: 68px; height: 68px; }
   .spread-options { gap: 10px; }
   .spread-opt { padding: 12px; grid-template-columns: 1fr; gap: 2px; }
-  .spread-opt .mini { grid-row: auto; height: 22px; margin-bottom: 6px; }
-  .spread-opt .mini i { width: 8px; height: 14px; }
-  .spread-opt .mini.celtic { grid-template-columns: repeat(8, 6px); height: 22px; align-items: end; }
-  .spread-opt .mini.celtic i { width: 6px; height: 10px; }
+  .spread-opt .s-ico { grid-row: auto; width: 54px; height: 44px; margin-bottom: 6px; }
+  .spread-opt .s-ico.fan { width: 60px; height: 46px; transform: scale(.9); transform-origin: left bottom; }
   .spread-opt b { font-size: 14px; }
   .spread { --card-w: 74px; gap: 16px 10px; }
   .spread.n1 { --card-w: 170px; }
