@@ -36,6 +36,12 @@
       <button type="button" class="nav-btn sound-btn" id="btn-sound" aria-pressed="true">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path class="spk" d="M4 9.5h3.2L12 5.5v13l-4.8-4H4z"/><path class="on" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11"/><path class="off" d="M15.5 9.5l5 5m0-5l-5 5"/></svg>
       </button>
+      <div class="music-pick">
+        <button type="button" class="nav-btn music-btn" id="btn-music" aria-haspopup="true" aria-expanded="false" aria-controls="music-menu" data-i18n-aria="musicPick">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17.5V6.2l10-2.2v11.3"/><circle cx="6.8" cy="17.6" r="2.4"/><circle cx="16.8" cy="15.4" r="2.4"/></svg>
+        </button>
+        <div class="music-menu" id="music-menu" role="menu" hidden></div>
+      </div>
       <button type="button" class="nav-btn lang-btn" id="btn-lang" lang="en" aria-label="Switch to English">EN</button>
       <button type="button" class="nav-btn" id="btn-journal" disabled><span class="ico">☾</span><span data-i18n="journal">塔罗日记</span></button>
       <div class="account" id="account" hidden></div>
