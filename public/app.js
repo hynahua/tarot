@@ -398,7 +398,44 @@ function renderSoundBtn() {
   b.title = t(on ? "soundOnLabel" : "soundOff");
 }
 
+// Background-music picker: a small menu under the ♪ button. Tapping a piece
+// switches to it straight away, so the visitor hears it before deciding.
+function renderMusicMenu() {
+  const menu = $("music-menu");
+  const cur = amb.currentTrack();
+  menu.innerHTML = `<p class="mm-title">${t("musicTitle")}<small>${t("musicHint")}</small></p>` +
+    amb.TRACKS.map((id) => `
+      <button type="button" role="menuitemradio" class="mm-item${id === cur ? " on" : ""}" aria-checked="${id === cur}" data-track="${id}">
+        <span class="mm-name">${t("music_" + id)}</span>
+        <span class="mm-desc">${t("music_" + id + "_d")}</span>
+      </button>`).join("");
+  for (const b of menu.querySelectorAll(".mm-item")) {
+    b.onclick = () => {
+      amb.setTrack(b.dataset.track);
+      amb.haptic(15);
+      renderMusicMenu();
+      renderSoundBtn();
+    };
+  }
+}
+
+function initMusicMenu() {
+  const btn = $("btn-music");
+  const menu = $("music-menu");
+  const show = (open) => {
+    menu.hidden = !open;
+    btn.setAttribute("aria-expanded", String(open));
+    if (open) renderMusicMenu();
+  };
+  btn.onclick = (e) => { e.stopPropagation(); show(menu.hidden); };
+  document.addEventListener("click", (e) => {
+    if (!menu.hidden && !menu.contains(e.target)) show(false);
+  });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !menu.hidden) { show(false); btn.focus(); } });
+}
+
 function initAmbience() {
+  initMusicMenu();
   $("calm-pref").checked = store.get(CALM_KEY) !== "off";
   $("calm-pref").onchange = (e) => store.set(CALM_KEY, e.target.checked ? "on" : "off");
   renderSoundBtn();
@@ -426,7 +463,7 @@ function initAmbience() {
   document.body.classList.add("door-open");
   const enter = (quiet) => {
     amb.unlock({ quiet });
-    amb.haptic(quiet ? 10 : [12, 70, 12, 70, 8]);
+    amb.haptic(quiet ? 20 : [35, 60, 25]); // a short "zz" as the door opens
     renderSoundBtn();
     try { sessionStorage.setItem(ENTERED_KEY, "1"); } catch {}
     door.classList.add("leaving");
@@ -473,7 +510,7 @@ function startReveal(restored = false) {
       slot.classList.add("open");
       entry.open = true;
       amb.sfx("flip");
-      amb.haptic(12);
+      amb.haptic(25); // a small tap as the card turns over
       showCardName(slot, entry);
       const allOpen = state.picks.every((p) => p.open);
       $("btn-read").disabled = !allOpen;
@@ -1496,6 +1533,7 @@ function applyStaticText() {
   btn.setAttribute("aria-label", t("switchLangLabel"));
   btn.title = t("switchLangLabel");
   renderSoundBtn();
+  if (!$("music-menu").hidden) renderMusicMenu();
 }
 
 // Switches the whole page to the other language without losing where the user is.

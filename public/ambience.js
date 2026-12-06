@@ -180,28 +180,27 @@ export function breath(dir, seconds) {
 }
 
 // ---------- background music ----------
-// A slow, generative piece in D dorian: a warm pad that drifts through four
-// chords, with sparse music-box notes on top. Never repeats exactly.
-const CHORDS = [
-  [146.83, 220, 261.63, 329.63], // Dm9 colour: D A C E
-  [116.54, 174.61, 220, 293.66], // Bbmaj7: Bb F A D
-  [87.31, 130.81, 164.81, 220], // Fmaj7: F C E A
-  [130.81, 196, 220, 293.66], // C6/9: C G A D
-];
-const MELODY = [587.33, 698.46, 783.99, 880, 1046.5, 1174.66, 1396.91]; // D F G A C D F
-const CHORD_SECONDS = 14;
+// Four generative pieces the visitor can choose between (all synthesised here,
+// so there is nothing to license). Each never repeats exactly. Switching
+// crossfades: the old piece fades out while the new one fades in.
+const MUSIC_KEY = "tarot-music";
+export const TRACKS = ["starlight", "bowls", "harp", "rain"];
+let track = TRACKS.includes(store.get(MUSIC_KEY)) ? store.get(MUSIC_KEY) : "starlight";
+export const currentTrack = () => track;
+const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
 
-function padChord(freqs, at, len) {
+// Warm detuned-triangle pad for one chord, faded in and out.
+function padChord(freqs, at, len, dest, vol = 0.06, cutoff = 1100) {
   const filt = ctx.createBiquadFilter();
   filt.type = "lowpass";
-  filt.frequency.value = 1100; // phone speakers lose most of the pad below this
+  filt.frequency.value = cutoff; // phone speakers lose most of the pad below this
   filt.Q.value = 0.3;
   const g = ctx.createGain();
   g.gain.setValueAtTime(0.0001, at);
-  g.gain.linearRampToValueAtTime(0.06, at + 4);
-  g.gain.setValueAtTime(0.06, at + len - 1);
+  g.gain.linearRampToValueAtTime(vol, at + 4);
+  g.gain.setValueAtTime(vol, at + len - 1);
   g.gain.linearRampToValueAtTime(0.0001, at + len + 4);
-  filt.connect(g).connect(musicBus);
+  filt.connect(g).connect(dest);
   for (const f of freqs) {
     for (const det of [-5, 5]) {
       const o = ctx.createOscillator();
@@ -215,30 +214,203 @@ function padChord(freqs, at, len) {
   }
 }
 
+// A singing bowl: a few inharmonic partials with slow beating and a long ring.
+function bowl(at, f, vol, dest) {
+  for (const [ratio, amp, dec] of [[1, 1, 9], [2.71, 0.45, 6], [5.15, 0.18, 3.5], [8.4, 0.06, 2]]) {
+    partial(dest, f * ratio, at, vol * amp, dec);
+    partial(dest, f * ratio * 1.004, at, vol * amp * 0.6, dec * 0.9); // the slow "wah-wah" beat
+  }
+}
+
+// A plucked harp string: bright attack that mellows as it rings.
+function pluck(at, f, vol, dest, len = 3) {
+  const filt = ctx.createBiquadFilter();
+  filt.type = "lowpass";
+  filt.frequency.setValueAtTime(f * 6, at);
+  filt.frequency.exponentialRampToValueAtTime(f * 1.5, at + len * 0.6);
+  filt.connect(dest);
+  partial(filt, f, at, vol, len, "triangle");
+  partial(filt, f * 2, at, vol * 0.35, len * 0.5);
+  partial(filt, f * 3, at, vol * 0.12, len * 0.3);
+}
+
+// A soft felt-piano note: mostly fundamental, a little warmth on top.
+function softKey(at, f, vol, dest, len = 4) {
+  partial(dest, f, at, vol, len);
+  partial(dest, f * 2.001, at, vol * 0.3, len * 0.6, "triangle");
+  partial(dest, f * 3, at, vol * 0.08, len * 0.35);
+}
+
+function noiseBuffer(seconds, smooth) {
+  const len = Math.floor(ctx.sampleRate * seconds);
+  const buf = ctx.createBuffer(2, len, ctx.sampleRate);
+  for (let ch = 0; ch < 2; ch++) {
+    const d = buf.getChannelData(ch);
+    let last = 0;
+    for (let i = 0; i < len; i++) { last = last * smooth + (Math.random() * 2 - 1) * (1 - smooth); d[i] = last; }
+  }
+  return buf;
+}
+
+// Each piece: make(dest) returns { tick(horizon), stop(at) }.
+const PIECES = {
+  // 星夜: the original. Pad drifting through four chords in D dorian, music-box notes on top.
+  starlight(dest) {
+    const CHORDS = [
+      [146.83, 220, 261.63, 329.63], // Dm9 colour: D A C E
+      [116.54, 174.61, 220, 293.66], // Bbmaj7
+      [87.31, 130.81, 164.81, 220], // Fmaj7
+      [130.81, 196, 220, 293.66], // C6/9
+    ];
+    const MELODY = [587.33, 698.46, 783.99, 880, 1046.5, 1174.66, 1396.91];
+    let chord = 0, nextChord = now() + 0.2, nextNote = now() + 3;
+    return {
+      tick(h) {
+        while (nextChord < h) { padChord(CHORDS[chord++ % CHORDS.length], nextChord, 14, dest); nextChord += 14; }
+        while (nextNote < h) {
+          chimeNote(nextNote, pick(MELODY), 0.05 + Math.random() * 0.025, dest, 2.6);
+          if (Math.random() < 0.3) chimeNote(nextNote + 0.35, pick(MELODY), 0.025, dest, 2.6);
+          nextNote += 2.2 + Math.random() * 4;
+        }
+      },
+    };
+  },
+
+  // 颂钵: a low hum with singing bowls struck now and then. Meditative, slow.
+  bowls(dest) {
+    const hum = ctx.createGain();
+    hum.gain.value = 0;
+    hum.gain.linearRampToValueAtTime(0.035, now() + 6);
+    hum.connect(dest);
+    const oscs = [];
+    for (const [f, det] of [[110, -3], [110, 3], [164.81, 0], [220, 2]]) {
+      const o = ctx.createOscillator();
+      o.frequency.value = f; o.detune.value = det;
+      o.connect(hum); o.start(); oscs.push(o);
+    }
+    const BOWLS = [220, 261.63, 293.66, 329.63, 392]; // A C D E G: pentatonic
+    let next = now() + 0.5;
+    return {
+      tick(h) {
+        while (next < h) {
+          bowl(next, pick(BOWLS), 0.07 + Math.random() * 0.03, dest);
+          next += 5 + Math.random() * 5;
+        }
+      },
+      stop(at) { for (const o of oscs) o.stop(at); },
+    };
+  },
+
+  // 竖琴: slow rolling harp arpeggios over a quiet pad, in A minor.
+  harp(dest) {
+    const CHORDS = [
+      [220, 261.63, 329.63, 440, 523.25], // Am
+      [174.61, 220, 261.63, 349.23, 440], // F
+      [130.81, 196, 261.63, 329.63, 392], // C
+      [196, 246.94, 293.66, 392, 493.88], // G
+    ];
+    let chord = 0, bar = now() + 0.3;
+    const BAR = 8;
+    return {
+      tick(h) {
+        while (bar < h) {
+          const notes = CHORDS[chord++ % CHORDS.length];
+          padChord(notes.slice(0, 3).map((f) => f / 2), bar, BAR, dest, 0.03, 700);
+          const up = [...notes, notes[2] * 2];
+          const order = Math.random() < 0.5 ? up : [...up.slice(0, 4), ...up.slice(0, 4).reverse()];
+          order.forEach((f, i) => pluck(bar + i * 0.42 + Math.random() * 0.03, f, 0.06 - i * 0.004, dest));
+          if (Math.random() < 0.6) pluck(bar + 5.2, pick(notes.slice(2)) * 2, 0.035, dest, 3.5);
+          bar += BAR;
+        }
+      },
+    };
+  },
+
+  // 雨夜: soft rain against the window, with a few slow felt-piano notes.
+  rain(dest) {
+    const src = ctx.createBufferSource();
+    src.buffer = noiseBuffer(4, 0.6);
+    src.loop = true;
+    const hp = ctx.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = 500;
+    const lp = ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 5000;
+    const g = ctx.createGain();
+    g.gain.value = 0;
+    g.gain.linearRampToValueAtTime(0.12, now() + 5);
+    src.connect(hp).connect(lp).connect(g).connect(dest);
+    src.start();
+    const CHORDS = [
+      [130.81, 196, 246.94, 329.63], // Cmaj7
+      [110, 164.81, 196, 261.63], // Am7
+      [87.31, 130.81, 220, 329.63], // Fmaj7
+      [98, 146.83, 220, 293.66], // G sus
+    ];
+    const TOP = [523.25, 587.33, 659.25, 783.99, 880];
+    let chord = 0, bar = now() + 1.5, drop = now() + 0.5;
+    return {
+      tick(h) {
+        while (bar < h) {
+          const c = CHORDS[chord++ % CHORDS.length];
+          c.forEach((f, i) => softKey(bar + i * 0.18, f, 0.045, dest, 5));
+          softKey(bar + 2.5 + Math.random(), pick(TOP), 0.035, dest, 4);
+          if (Math.random() < 0.5) softKey(bar + 5 + Math.random(), pick(TOP), 0.028, dest, 4);
+          bar += 9;
+        }
+        while (drop < h) { // a heavier drop on the sill now and then
+          partial(dest, 1800 + Math.random() * 1600, drop, 0.012, 0.05);
+          drop += 0.15 + Math.random() * 1.2;
+        }
+      },
+      stop(at) { src.stop(at); },
+    };
+  },
+};
+
+// Evens out loudness between pieces (measured RMS; starlight is the reference).
+const LEVEL = { starlight: 1, bowls: 1.7, harp: 2.1, rain: 2.4 };
+
 function startMusic() {
   if (music || !ctx) return;
-  let chord = 0;
-  let nextChord = ctx.currentTime + 0.2;
-  let nextNote = ctx.currentTime + 3;
-  const tick = () => {
-    const horizon = ctx.currentTime + 2;
-    while (nextChord < horizon) {
-      padChord(CHORDS[chord % CHORDS.length], nextChord, CHORD_SECONDS);
-      chord++;
-      nextChord += CHORD_SECONDS;
-    }
-    while (nextNote < horizon) {
-      const f = MELODY[Math.floor(Math.random() * MELODY.length)];
-      chimeNote(nextNote, f, 0.05 + Math.random() * 0.025, musicBus, 2.6);
-      if (Math.random() < 0.3) chimeNote(nextNote + 0.35, MELODY[Math.floor(Math.random() * MELODY.length)], 0.025, musicBus, 2.6);
-      nextNote += 2.2 + Math.random() * 4;
-    }
-  };
+  const gain = ctx.createGain();
+  gain.gain.value = 0;
+  gain.connect(musicBus);
+  const piece = PIECES[track](gain);
+  const tick = () => piece.tick(ctx.currentTime + 2);
   tick();
-  music = setInterval(tick, 500);
-  musicBus.gain.cancelScheduledValues(ctx.currentTime);
-  musicBus.gain.setValueAtTime(musicBus.gain.value, ctx.currentTime);
-  musicBus.gain.linearRampToValueAtTime(1, ctx.currentTime + 3);
+  const timer = setInterval(tick, 500);
+  const t = ctx.currentTime;
+  gain.gain.setValueAtTime(0, t);
+  gain.gain.linearRampToValueAtTime(LEVEL[track], t + 2.5);
+  music = { gain, piece, timer };
+  musicBus.gain.cancelScheduledValues(t);
+  musicBus.gain.setValueAtTime(musicBus.gain.value, t);
+  musicBus.gain.linearRampToValueAtTime(1, t + 3);
+}
+
+function stopMusic() {
+  if (!music) return;
+  const { gain, piece, timer } = music;
+  music = null;
+  clearInterval(timer);
+  const t = ctx.currentTime;
+  gain.gain.cancelScheduledValues(t);
+  gain.gain.setValueAtTime(gain.gain.value, t);
+  gain.gain.linearRampToValueAtTime(0, t + 1.8);
+  piece.stop?.(t + 2);
+  setTimeout(() => gain.disconnect(), 8000); // let scheduled notes run out silently
+}
+
+// Choose a piece. Called from a tap, so it also turns sound on to let the
+// visitor hear what they picked.
+export function setTrack(id) {
+  if (!TRACKS.includes(id)) return;
+  track = id;
+  store.set(MUSIC_KEY, id);
+  if (!setup()) return;
+  stopMusic();
+  if (!enabled) { setSound(true); return; }
+  keepAlive(true);
+  try { ctx.resume()?.catch?.(() => {}); } catch {}
+  startMusic();
 }
 
 // ---------- on / off ----------
@@ -269,11 +441,10 @@ export function setSound(on) {
 
 // ---------- vibration ----------
 // Android browsers support navigator.vibrate. iPhone Safari does not; on iOS 18+
-// toggling a hidden "switch" checkbox during a tap gives a light tap instead.
+// toggling a hidden "switch" checkbox during a tap gives a light system tap
+// instead (one tap per "on" step of the pattern).
 let iosSwitch = null;
-export function haptic(pattern = 12) {
-  if (navigator.vibrate) { try { navigator.vibrate(pattern); } catch {} return; }
-  if (!isIOS()) return;
+function iosTap() {
   if (!iosSwitch) {
     iosSwitch = document.createElement("label");
     iosSwitch.setAttribute("aria-hidden", "true");
@@ -286,4 +457,14 @@ export function haptic(pattern = 12) {
     document.body.appendChild(iosSwitch);
   }
   iosSwitch.click();
+}
+export function haptic(pattern = 20) {
+  if (navigator.vibrate) { try { navigator.vibrate(pattern); } catch {} return; }
+  if (!isIOS()) return;
+  const steps = Array.isArray(pattern) ? pattern : [pattern];
+  let at = 0;
+  steps.forEach((ms, i) => {
+    if (i % 2 === 0) { if (at === 0) iosTap(); else setTimeout(iosTap, at); }
+    at += ms;
+  });
 }

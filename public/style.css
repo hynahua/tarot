@@ -858,3 +858,32 @@ body.calming .site-head { display: none; }
 body.calming .calm { padding-top: 48px; }
 .tr-note { margin: 0 0 12px; }
 .tr-note.warn { color: #e8b3a0; }
+
+/* ---------------- background-music picker ---------------- */
+.music-pick { position: relative; }
+.music-btn { padding: 7px 11px; }
+.music-btn svg { width: 18px; height: 18px; fill: none; stroke: var(--gold-hi); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; display: block; }
+.music-btn[aria-expanded="true"] { border-color: var(--gold); box-shadow: 0 0 18px rgba(224, 187, 110, .3); }
+.music-menu {
+  position: absolute; top: calc(100% + 8px); left: 50%; transform: translateX(-50%); z-index: 20;
+  width: min(270px, calc(100vw - 32px)); padding: 10px; border-radius: 16px;
+  background: rgba(22, 17, 52, .96); border: 1px solid rgba(224, 187, 110, .35);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, .45), 0 0 24px rgba(141, 107, 255, .18);
+  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+}
+.music-menu[hidden] { display: none; }
+.mm-title { margin: 2px 6px 8px; font-family: var(--serif); color: var(--gold-hi); letter-spacing: .12em; font-size: 14px; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.mm-title small { font-family: inherit; color: var(--muted); letter-spacing: .04em; font-size: 12px; }
+.mm-item {
+  display: block; width: 100%; text-align: left; cursor: pointer; font: inherit; color: #e8e2f8;
+  background: none; border: 1px solid transparent; border-radius: 12px; padding: 9px 12px 9px 30px; position: relative;
+}
+.mm-item + .mm-item { margin-top: 2px; }
+.mm-item:hover { background: rgba(255, 255, 255, .05); }
+.mm-item.on { border-color: rgba(224, 187, 110, .45); background: rgba(224, 187, 110, .08); }
+.mm-item::before { content: "♪"; position: absolute; left: 11px; top: 9px; color: var(--faint); font-size: 13px; }
+.mm-item.on::before { color: var(--gold-hi); }
+.mm-name { display: block; font-family: var(--serif); font-size: 15px; letter-spacing: .08em; }
+.mm-item.on .mm-name { color: var(--gold-hi); }
+.mm-desc { display: block; margin-top: 2px; font-size: 12px; color: var(--muted); line-height: 1.5; }
+@media (max-width: 600px) { .top-nav .music-btn { padding: 6px 9px; } }
